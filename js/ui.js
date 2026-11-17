@@ -98,7 +98,10 @@ export function openSheet(html, { onClose, cls = '' } = {}) {
   root.classList.add('open');
   document.body.classList.add('sheet-open');
   sheetClose = onClose || null;
-  requestAnimationFrame(() => root.querySelector('.sheet').classList.add('in'));
+  requestAnimationFrame(() => {
+    const sheet = root.querySelector('.sheet');
+    if (sheet) sheet.classList.add('in');
+  });
   return root.querySelector('.sheet-body');
 }
 export function updateSheet(html) {

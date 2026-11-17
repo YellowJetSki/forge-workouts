@@ -1,8 +1,9 @@
-// The 6-day Push / Pull / Legs program. "A" days lean heavier (strength bias),
-// "B" days lean on moderate loads and more isolation (hypertrophy bias).
-// rir = target reps in reserve; rest in seconds.
+// Training programs. Each is a 6-workout rotation done in order.
+// "A" days lean heavier (strength bias), "B" days lean on moderate loads and isolation.
+// rir = target reps in reserve; rest in seconds (straight sets).
+// pair: slots sharing a letter on the same day are alternated set-for-set.
 
-const s = (ex, sets, min, max, rir, rest, why) => ({ ex, sets, min, max, rir, rest, why });
+const s = (ex, sets, min, max, rir, rest, why, pair = null) => ({ ex, sets, min, max, rir, rest, why, pair });
 
 export const DAYS = [
   {
@@ -85,19 +86,103 @@ export const DAYS = [
       s('hanging_leg_raise', 2, 10, 15, '0–1', 60, 'Core work with a lower-ab bias.'),
     ],
   },
+
+  // ---------------------------------------------------------------- Arnold split
+  {
+    id: 'cbA', name: 'Chest & Back A', short: 'C/B A', kind: 'torso', color: 'red', focus: 'Strength',
+    muscles: 'Chest, back',
+    blurb: 'Heavy presses and rows, alternated in pairs to save time.',
+    slots: [
+      s('bb_bench', 3, 5, 8, '1–2', 180, 'Heavy pressing for chest size and strength. Alternate each set with the T-bar row.', 'a'),
+      s('cs_tbar_row', 3, 6, 10, '1–2', 150, 'Heavy chest-supported rowing for upper-back thickness, paired with the bench press.', 'a'),
+      s('incline_db_press', 3, 8, 12, '1–2', 120, 'Incline pressing grew the upper chest more than flat pressing in a training study (Chaves 2020).', 'b'),
+      s('lat_pulldown', 3, 8, 12, '1–2', 120, 'Vertical pulling for lat width, paired with the incline press.', 'b'),
+      s('cable_fly', 2, 12, 15, '0–1', 90, 'Chest isolation with tension through the stretched position.', 'c'),
+      s('seated_cable_row', 2, 10, 12, '0–1', 90, 'A second rowing angle with a big stretch at the front of each rep.', 'c'),
+    ],
+  },
+  {
+    id: 'saA', name: 'Shoulders & Arms A', short: 'S/A A', kind: 'arms', color: 'blue', focus: 'Strength',
+    muscles: 'Shoulders, biceps, triceps',
+    blurb: 'A heavy press first, then raises and arm work in alternating pairs.',
+    slots: [
+      s('seated_db_ohp', 3, 6, 10, '1–2', 150, 'Heavy vertical pressing for the front delts, done first while you\'re fresh.'),
+      s('cable_lateral', 4, 10, 15, '0–1', 90, 'Side delts give the shoulders width; the cable keeps tension at the bottom.', 'a'),
+      s('reverse_pec_deck', 3, 12, 20, '0–1', 75, 'Rear delts round out the shoulder. Alternate with the lateral raise.', 'a'),
+      s('ez_curl', 3, 6, 10, '1–2', 120, 'Heavier biceps work, alternated with the triceps extension.', 'b'),
+      s('cable_oh_ext', 3, 8, 12, '0–1', 120, 'Overhead extensions grew the triceps about 1.4× more than pushdowns (Maeo 2023).', 'b'),
+      s('incline_db_curl', 2, 10, 15, '0–1', 75, 'Trains the biceps stretched, with the arm hanging behind the body.', 'c'),
+      s('rope_pushdown', 2, 10, 15, '0–1', 75, 'A high-rep triceps finisher, paired with incline curls.', 'c'),
+    ],
+  },
+  {
+    id: 'cbB', name: 'Chest & Back B', short: 'C/B B', kind: 'torso', color: 'red', focus: 'Volume',
+    muscles: 'Chest, back',
+    blurb: 'Upper chest, pull-ups and single-arm rows, higher reps.',
+    slots: [
+      s('smith_incline', 3, 8, 12, '1–2', 150, 'Upper-chest focus. The Smith machine\'s safeties let you push hard without a spotter.', 'a'),
+      s('pullup', 3, 6, 12, '1–2', 150, 'Bodyweight vertical pull. Swap to Assisted Pull-Up if you can\'t get 6 reps yet.', 'a'),
+      s('machine_chest_press', 3, 10, 12, '1', 120, 'A stable machine lets you push close to failure safely.', 'b'),
+      s('db_row', 3, 8, 12, '1', 120, 'Long range of motion for the lats, one side at a time.', 'b'),
+      s('pec_deck', 2, 12, 15, '0–1', 90, 'Chest isolation to finish, through a full stretch.', 'c'),
+      s('straight_arm_pulldown', 2, 12, 15, '0–1', 90, 'Isolates the lats without your biceps limiting the set.', 'c'),
+    ],
+  },
+  {
+    id: 'saB', name: 'Shoulders & Arms B', short: 'S/A B', kind: 'arms', color: 'blue', focus: 'Volume',
+    muscles: 'Shoulders, biceps, triceps',
+    blurb: 'Machine pressing, lots of lateral raises, stretched arm work.',
+    slots: [
+      s('machine_shoulder_press', 3, 8, 12, '1', 120, 'Stable pressing so you can push close to failure.'),
+      s('db_lateral', 5, 12, 20, '0–1', 60, 'Second side-delt session of the week. They recover quickly, so more sets fit here.', 'a'),
+      s('face_pull', 3, 12, 20, '0–1', 60, 'Rear delts and upper back; good for shoulder health.', 'a'),
+      s('bayesian_curl', 3, 10, 15, '0–1', 90, 'Loads the biceps stretched, with the arm behind you.', 'b'),
+      s('ez_skull', 3, 10, 12, '0–1', 90, 'Lowering behind the head stretches the long head of the triceps.', 'b'),
+      s('hammer_curl', 2, 10, 12, '0–1', 75, 'Brachialis and forearms for thicker arms.', 'c'),
+      s('bar_pushdown', 2, 12, 15, '0–1', 75, 'A high-rep triceps finisher.', 'c'),
+    ],
+  },
 ];
 
+for (const d of DAYS) d.short = d.short || d.name;
 export const DAY = Object.fromEntries(DAYS.map((d) => [d.id, d]));
-export const ROTATION = DAYS.map((d) => d.id);
 export const BLOCK_WEEKS = 6; // weeks 1–5 build, week 6 deload
+export const PAIR_REST = 90; // seconds between alternating paired sets
+
+export const PROGRAMS = {
+  ppl: {
+    id: 'ppl',
+    name: 'Push / Pull / Legs',
+    blurb: 'Pressing, pulling and legs, each twice a week. The least overlap between days.',
+    days: ['pushA', 'pullA', 'legsA', 'pushB', 'pullB', 'legsB'],
+  },
+  arnold: {
+    id: 'arnold',
+    name: 'Arnold split',
+    blurb: 'Chest & back, legs, shoulders & arms, each twice a week. Dedicated arm and shoulder days, with sets alternated in pairs.',
+    days: ['cbA', 'legsA', 'saA', 'cbB', 'legsB', 'saB'],
+  },
+};
+export const PROGRAM_LIST = Object.values(PROGRAMS);
 
 export const SCIENCE = [
   {
+    programs: ['ppl'],
     title: 'Why push, pull, legs, twice a week',
     body: `<p>Training a muscle twice a week produced more growth than once a week in a 2016 meta-analysis. A later review found that when weekly volume is equal, frequency itself matters little; its real value is spreading volume across sessions so every set is done fresh.</p>
 <p>Six days of push, pull and legs gives each muscle two sessions with at least 72 hours between them. Muscles that work together share a day: your triceps already work during bench press, so they're trained on push day instead of being hit again by a separate arms day.</p>
 <p>Splits like chest&nbsp;+&nbsp;biceps or shoulders&nbsp;+&nbsp;back break that rule. Chest pressing also trains the front delts and triceps, so a shoulder day soon after trains them again while they're still recovering, and biceps get worked on both their own day and by every row. Push, pull, legs avoids that overlap.</p>`,
     refs: ['schoenfeld2016freq', 'schoenfeld2019freq'],
+  },
+  {
+    programs: ['arnold'],
+    title: 'Why the Arnold split, set up right',
+    body: `<p>The Arnold split trains chest with back, shoulders with arms, and legs on their own, each twice a week. That covers what matters most for growth: every muscle trained twice weekly with roughly 10–20 hard sets. When weekly volume is matched, how muscles are grouped matters little; a meta-analysis found split and full-body routines built similar strength and muscle.</p>
+<p>Chest and back do opposite movements, so you can alternate them as paired sets: a set of bench, a short rest, a set of rows, a short rest, and repeat. In trained men, alternating bench press and seated rows got more total work done in less time than regular sets, though it was more fatiguing. A 2025 meta-analysis found supersets cut session time by about a third with similar training volume, and long-term strength and growth matched regular sets, though only a few long-term studies exist.</p>
+<p>Forge pairs these exercises for you, jumps to the partner after each set, and rests you 90 seconds in between. Paired sets feel harder per minute, so if you're beat up or the gym is busy, tap <strong>Do straight sets</strong>.</p>
+<p>The trade-off is overlap. Chest presses also work your front delts and triceps, so a shoulders &amp; arms day right after chest &amp; back trains muscles that are still tired. Forge puts legs between the two upper days (chest &amp; back, legs, shoulders &amp; arms), which cuts that back-to-back overlap from twice a week to once.</p>
+<p>No study has compared the Arnold split head-to-head with push, pull, legs, so expect similar results. Choose the Arnold split if you want dedicated shoulder and arm sessions, and push, pull, legs if you want the least overlap.</p>`,
+    refs: ['schoenfeld2019freq', 'ramoscampo2024', 'paz2017', 'weakley2017', 'zhang2025'],
   },
   {
     title: 'How many sets: about 10–20 per muscle each week',
@@ -167,6 +252,10 @@ export const SCIENCE = [
 ];
 
 export const REFS = {
+  ramoscampo2024: 'Ramos-Campo DJ, Benito-Peinado PJ, Andreu-Caravaca L, et al. Efficacy of split versus full-body resistance training on strength and muscle growth: a systematic review with meta-analysis. J Strength Cond Res. 2024;38(7):1330–40.',
+  paz2017: 'Paz GA, Robbins DW, de Oliveira CG, Bottaro M, Miranda H. Volume load and neuromuscular fatigue during an acute bout of agonist-antagonist paired-set vs. traditional-set training. J Strength Cond Res. 2017;31(10):2777–84.',
+  weakley2017: 'Weakley JJS, Till K, Read DB, et al. The effects of traditional, superset, and tri-set resistance training structures on perceived intensity and physiological responses. Eur J Appl Physiol. 2017;117(9):1877–89.',
+  zhang2025: 'Zhang X, Weakley J, Li H, Li Z, García-Ramos A. Superset versus traditional resistance training prescriptions: a systematic review and meta-analysis exploring acute and chronic effects on mechanical, metabolic, and perceptual variables. Sports Med. 2025;55(4):953–75.',
   schoenfeld2016freq: 'Schoenfeld BJ, Ogborn D, Krieger JW. Effects of resistance training frequency on measures of muscle hypertrophy: a systematic review and meta-analysis. Sports Med. 2016;46(11):1689–97.',
   schoenfeld2019freq: 'Schoenfeld BJ, Grgic J, Krieger J. How many times per week should a muscle be trained to maximize muscle hypertrophy? J Sports Sci. 2019;37(11):1286–95.',
   schoenfeld2017vol: 'Schoenfeld BJ, Ogborn D, Krieger JW. Dose-response relationship between weekly resistance training volume and increases in muscle mass. J Sports Sci. 2017;35(11):1073–82.',

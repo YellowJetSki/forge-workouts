@@ -26,6 +26,9 @@ function defaults() {
       vibrate: true,
       wakeLock: true,
       blockStart: dayKey(),
+      program: 'ppl',
+      programStart: null, // ISO time the current program was chosen
+      programStartIdx: 0, // where the order starts if nothing's been done since
     },
     overrides: {}, // { dayId: { slotIndex: { ex, sets } } }
     sessions: [],

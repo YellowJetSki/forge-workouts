@@ -1,7 +1,7 @@
 // The live workout screen: logging sets, recommendations, swaps, rest timer.
 import { state, save, saveSoon } from './store.js';
 import { EX, EXERCISES, GROUPS, EQUIP, MUSCLES, alternativesFor } from './exercises.js';
-import { DAY } from './program.js';
+import { DAY, PAIR_REST } from './program.js';
 import * as E from './engine.js';
 import {
   esc, icon, toast, openSheet, closeSheet, updateSheet, confirmSheet, confetti, beep, buzz,
@@ -27,6 +27,13 @@ export function fmtRest(sec) {
 
 export function muscleLine(ex) {
   return ex.primary.map((m) => MUSCLES[m]).join(', ');
+}
+
+// Index of the exercise this one alternates with, or -1.
+function partnerOf(s, i) {
+  const it = s.items[i];
+  if (!it || !it.pair || it.pairOff) return -1;
+  return s.items.findIndex((o, j) => j !== i && o.pair === it.pair && !o.pairOff);
 }
 
 const totals = (s = A()) => {
@@ -115,14 +122,21 @@ export function itemCard(it, i) {
   const t = it.target;
   const prev = E.lastSets(it.ex);
   const summary = it.sets.map((x) => (x.done ? `<span class="chip on${x.pr ? ' gold' : ''}">${E.setTxt(ex, x)}</span>` : '<span class="chip">–</span>')).join('');
-  return `<section class="ex-card${open ? ' open' : ''}${complete ? ' complete' : ''}" id="item-${i}">
+  const p = partnerOf(s, i);
+  const mateIdx = it.pair ? s.items.findIndex((o, j) => j !== i && o.pair === it.pair) : -1;
+  const mate = mateIdx >= 0 ? EX[s.items[mateIdx].ex] : null;
+  const restTxt = p >= 0 ? `${PAIR_REST} s between paired sets` : `rest ${fmtRest(t.rest)}`;
+  const pairLine = !mate ? '' : p >= 0
+    ? `<div class="pair-line">${icon('swap', 18)}<span>Alternate set-for-set with <strong>${esc(mate.name)}</strong></span><button class="link-btn" type="button" data-action="togglePair" data-item="${i}">Do straight sets</button></div>`
+    : `<div class="pair-line off"><span>Straight sets</span><button class="link-btn" type="button" data-action="togglePair" data-item="${i}">Alternate with ${esc(mate.name)}</button></div>`;
+  return `<section class="ex-card${open ? ' open' : ''}${complete ? ' complete' : ''}${p >= 0 ? ' paired' : ''}" id="item-${i}">
     <div class="ex-head">
       <button class="ex-toggle" type="button" data-action="toggleItem" data-item="${i}" aria-expanded="${open}">
         <span class="ex-num">${complete ? icon('check', 18) : i + 1}</span>
         <span class="ex-titles">
           <span class="ex-name">${esc(ex.name)}${it.swapped ? ' <span class="tag">Swapped</span>' : ''}</span>
           <span class="ex-meta">${open
-            ? `${t.sets} × ${t.min}–${t.max} reps, ${t.rir} in reserve, rest ${fmtRest(t.rest)}`
+            ? `${t.sets} × ${t.min}–${t.max} reps, ${t.rir} in reserve, ${restTxt}`
             : `${doneN}/${it.sets.length} sets`}</span>
         </span>
       </button>
@@ -130,6 +144,7 @@ export function itemCard(it, i) {
       <button class="icon-btn" type="button" data-action="exInfo" data-item="${i}" aria-label="About ${esc(ex.name)}">${icon('info', 20)}</button>
     </div>
     ${open ? `<div class="ex-body">
+      ${pairLine}
       ${recBlock(it)}
       ${warmupLine(ex, it, i)}
       ${ex.plates && it.rec.w ? plateChips(it.rec.w) : ''}
@@ -153,7 +168,7 @@ export function renderSession() {
     <header class="sess-head">
       <button class="icon-btn" type="button" data-action="go" data-to="#/" aria-label="Back to Today">${icon('chevL')}</button>
       <div class="sess-title">
-        <h1>${esc(day.name)}</h1>
+        <h1${day.name.length > 12 ? ' class="long"' : ''}>${esc(day.name)}</h1>
         <p><span id="sess-clock">${fmtElapsed(Date.now() - new Date(s.start))}</span><span class="xp-chip">${icon('bolt', 14)}<span id="sess-xp">${E.liveXP()}</span> XP</span></p>
       </div>
       <button class="btn small primary" type="button" data-action="finish">Finish</button>
@@ -269,9 +284,18 @@ actions.checkSet = (el) => {
 
   const { total, done } = totals(s);
   const itemDone = it.sets.every((x) => x.done);
-  if (done < total) startRest(it.target.rest);
+  const p = partnerOf(s, i);
+  const toPartner = p >= 0 && s.items[p].sets.some((x) => !x.done);
+  if (done < total) startRest(toPartner ? PAIR_REST : it.target.rest);
 
-  if (itemDone) {
+  if (toPartner) {
+    // Paired sets: hop to the partner exercise for its next set.
+    s.open = p;
+    save();
+    refreshCard(i);
+    refreshCard(p);
+    setTimeout(() => scrollToItem(p), 120);
+  } else if (itemDone) {
     // Move on to the next unfinished exercise.
     let next = -1;
     for (let k = 1; k <= s.items.length; k++) {
@@ -340,6 +364,21 @@ actions.removeSet = (el) => {
   updateHeader();
 };
 
+actions.togglePair = (el) => {
+  const s = A();
+  const i = +el.dataset.item;
+  const pair = s.items[i].pair;
+  const off = !s.items[i].pairOff;
+  s.items.forEach((o, j) => {
+    if (o.pair === pair) {
+      o.pairOff = off;
+      refreshCard(j);
+    }
+  });
+  save();
+  toast(off ? 'Straight sets: finish one exercise, then the other' : 'Alternating sets back on');
+};
+
 actions.toggleItem = (el) => {
   const s = A();
   const i = +el.dataset.item;
@@ -386,9 +425,12 @@ actions.doSwap = (el) => {
   const remaining = it.sets.length - doneSets.length;
   const fresh = E.makeItem(newId, { ...it.target, sets: Math.max(1, remaining) }, it.slot, s.deload);
   fresh.swapped = true;
+  fresh.pair = it.pair || null;
+  fresh.pairOff = !!it.pairOff;
   if (doneSets.length) {
     // Keep what was already logged under the original exercise.
     it.sets = doneSets;
+    it.pair = null;
     s.items.splice(i + 1, 0, fresh);
     s.open = i + 1;
   } else {
@@ -639,6 +681,10 @@ export function summaryView(id) {
       <div class="stat"><b>${fmtBig(session.volume)}</b><span>${u()} moved</span></div>
       <div class="stat"><b>${session.prs.length}</b><span>${session.prs.length === 1 ? 'PR' : 'PRs'}</span></div>
     </div>
+    ${(() => {
+      const nx = E.getDay(E.nextUp());
+      return `<div class="banner next c-${nx.color}"><span class="plate-dot">${esc(nx.name.slice(-1))}</span><div><strong>Up next: ${esc(nx.name)}</strong><span>${esc(nx.muscles)}</span></div></div>`;
+    })()}
     ${leveled ? `<div class="levelup"><span class="levelup-n">${fin.levelAfter}</span><div><strong>Level up</strong><span>You're now level ${fin.levelAfter}: ${esc(E.titleFor(fin.levelAfter))}.</span></div></div>` : ''}
     <section class="card">
       ${levelBar(lv)}

@@ -3,7 +3,7 @@ import {
   state, save, saveSoon, dayKey, parseDayKey, convertUnits, resetAll, exportJSON, importJSON, requestPersistence,
 } from './store.js';
 import { EX, MUSCLES, TRACKED_MUSCLES, EQUIP, alternativesFor } from './exercises.js';
-import { DAYS, DAY, SCIENCE, REFS, BLOCK_WEEKS } from './program.js';
+import { DAY, SCIENCE, REFS, BLOCK_WEEKS, PROGRAMS, PROGRAM_LIST } from './program.js';
 import * as E from './engine.js';
 import {
   esc, icon, toast, openSheet, closeSheet, updateSheet, confirmSheet, confetti, beep, lineChart, barChart,
@@ -14,7 +14,7 @@ import {
   renderSession, sessionTick, summaryView, levelBar, renderDock, exerciseInfoHTML, fmtRest, muscleLine, lastFinish,
 } from './session.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const u = () => state.settings.unit;
 const WEEKDAYS = Array.from({ length: 7 }, (_, d) => new Date(2024, 0, 7 + d)); // Sun..Sat
 const weekdayName = (dow, style = 'long') => WEEKDAYS[dow].toLocaleDateString(undefined, { weekday: style });
@@ -80,7 +80,7 @@ function muscleBars(vals, max = 24) {
 const plateLetter = (d) => d.name.slice(-1);
 
 // ---------------------------------------------------------------- today
-function heroBlock(todayId, now) {
+function heroBlock(now) {
   const a = state.active;
   if (a) {
     const d = DAY[a.dayId];
@@ -95,52 +95,61 @@ function heroBlock(todayId, now) {
       <a class="btn hero-btn" href="#/session">${icon('play', 18)} Resume workout</a>
     </section>`;
   }
-  if (!todayId) {
-    const tomorrow = E.scheduleFor(E.addDays(now, 1));
+  const plan = E.weekPlan(now);
+  const t = plan.find((x) => x.today);
+  const next = E.getDay(E.nextUp());
+  if (t.type === 'done') {
+    const last = t.sessions[t.sessions.length - 1];
+    const d = DAY[last.dayId];
+    return `<section class="hero c-${d.color}">
+      <div class="hero-plate" aria-hidden="true"></div>
+      <p class="hero-kicker">Done today, +${last.xp} XP</p>
+      <h2 class="hero-title${titleCls(d)}">${esc(d.name)}</h2>
+      <p class="hero-sub">Nice work. ${t.rest ? 'Next' : 'Up next'}: ${esc(next.name)}.</p>
+      <button class="btn hero-btn quiet" type="button" data-action="dayPreview" data-day="${next.id}">Start ${esc(next.name)} now</button>
+    </section>`;
+  }
+  if (t.type === 'rest') {
     return `<section class="hero c-rest">
       <div class="hero-plate" aria-hidden="true"></div>
       <p class="hero-kicker">Rest day</p>
       <h2 class="hero-title">Recover</h2>
-      <p class="hero-sub">Muscle is built between sessions. Eat enough protein, sleep well${tomorrow ? `, and come back tomorrow for ${esc(DAY[tomorrow].name)}` : ''}.</p>
-      <p class="hero-note">Want to train anyway? Pick any workout below.</p>
+      <p class="hero-sub">Muscle is built between sessions. Eat enough protein, sleep well, and come back for ${esc(next.name)}.</p>
+      <button class="btn hero-btn quiet" type="button" data-action="dayPreview" data-day="${next.id}">Train ${esc(next.name)} anyway</button>
     </section>`;
   }
-  const d = E.getDay(todayId);
+  const d = E.getDay(t.dayId);
   const deload = E.isDeloadWeek(now);
-  const doneToday = E.sessionsOn(now).find((x) => x.dayId === todayId);
   return `<section class="hero c-${d.color}">
     <div class="hero-plate" aria-hidden="true"></div>
     <p class="hero-kicker">Today, ${d.focus.toLowerCase()} focus</p>
-    <h2 class="hero-title">${esc(d.name)}</h2>
+    <h2 class="hero-title${titleCls(d)}">${esc(d.name)}</h2>
     <p class="hero-sub">${esc(d.muscles)}</p>
-    <ol class="hero-list">${d.slots.map((sl) => `<li><span>${esc(EX[sl.ex].name)}</span><span>${deload ? Math.max(1, Math.ceil(sl.sets / 2)) : sl.sets} × ${sl.min}–${sl.max}</span></li>`).join('')}</ol>
-    ${doneToday
-      ? `<p class="hero-done">${icon('check', 18)} Done today, +${doneToday.xp} XP</p>
-         <button class="btn hero-btn quiet" type="button" data-action="startDay" data-day="${d.id}">Train it again</button>`
-      : `<button class="btn hero-btn" type="button" data-action="startDay" data-day="${d.id}">${icon('play', 18)} Start workout</button>`}
+    <ol class="hero-list">${d.slots.map((sl) => `<li><span>${esc(EX[sl.ex].name)}</span><span>${setsFor(sl, deload)} × ${sl.min}–${sl.max}</span></li>`).join('')}</ol>
+    <button class="btn hero-btn" type="button" data-action="startDay" data-day="${d.id}">${icon('play', 18)} Start workout</button>
   </section>`;
 }
 
-function weekCell(d, now) {
-  const id = E.scheduleFor(d);
-  const ses = E.sessionsOn(d);
-  const done = ses.length > 0;
-  const isToday = dayKey(d) === dayKey(now);
-  const past = E.startOfDay(d) < E.startOfDay(now);
-  const color = done ? DAY[ses[0].dayId].color : id ? DAY[id].color : 'rest';
-  const cls = ['wd', isToday && 'today', done && 'done', !id && 'off', past && !done && id && 'missed'].filter(Boolean).join(' ');
+const setsFor = (sl, deload) => (deload ? Math.max(1, Math.ceil(sl.sets / 2)) : sl.sets);
+const titleCls = (d) => (d.name.length > 8 ? ' long' : '');
+
+function weekCell(e) {
+  const d = e.dayId ? DAY[e.dayId] : null;
+  const type = e.type === 'rest' ? 'off' : e.type;
+  const cls = ['wd', type, e.today && 'today'].filter(Boolean).join(' ');
+  const label = d ? d.short : e.type === 'missed' ? 'Missed' : 'Rest';
   return `<div class="${cls}">
-    <span class="wd-dow">${fmtDate(d, { weekday: 'narrow' })}</span>
-    <span class="wd-plate c-${color}">${done ? icon('check', 16) : d.getDate()}</span>
-    <span class="wd-name">${id ? esc(DAY[id].name) : 'Rest'}</span>
+    <span class="wd-dow">${fmtDate(e.date, { weekday: 'narrow' })}</span>
+    <span class="wd-plate c-${d ? d.color : 'rest'}">${e.type === 'done' ? icon('check', 16) : e.date.getDate()}</span>
+    <span class="wd-name">${esc(label)}</span>
   </div>`;
 }
 
 function todayView() {
   const now = new Date();
   const s = state.settings;
-  const todayId = E.scheduleFor(now);
   const deload = E.isDeloadWeek(now);
+  const nextId = E.nextUp();
   const weekSessions = E.sessionsInWeek(now);
   const lv = E.levelInfo();
   const st = E.stats();
@@ -155,11 +164,11 @@ function todayView() {
       <a class="lvl-badge" href="#/profile" aria-label="Level ${lv.level}, open profile"><span>Lv</span><b>${lv.level}</b></a>
     </header>
     ${installBanner()}
-    ${heroBlock(todayId, now)}
+    ${heroBlock(now)}
     ${deload ? `<div class="banner">${icon('moon', 20)}<div><strong>Deload week</strong><span>Half the sets, same weights, easy effort. You'll come back fresher.</span></div><button class="link-btn" type="button" data-action="deloadSkip">Skip</button></div>` : ''}
     <section class="sec">
       <div class="sec-head"><h2>This week</h2><span class="sec-aside">${weekSessions.length} of ${s.weeklyGoal} workouts</span></div>
-      <div class="week-strip">${E.weekDays(now).map((d) => weekCell(d, now)).join('')}</div>
+      <div class="week-strip">${E.weekPlan(now).map(weekCell).join('')}</div>
     </section>
     <section class="stat-grid three">
       <div class="stat streak"><b>${icon('flame', 20)}${st.streak}</b><span>${st.streak === 1 ? 'week streak' : 'week streak'}</span></div>
@@ -168,15 +177,17 @@ function todayView() {
     </section>
     <a class="card tap" href="#/profile">${levelBar(lv)}</a>
     <section class="sec">
-      <div class="sec-head"><h2>All workouts</h2><span class="sec-aside">Block week ${E.blockWeek(now)} of ${BLOCK_WEEKS}</span></div>
-      <ul class="day-list">${DAYS.map((d) => {
+      <div class="sec-head"><h2>${esc(E.program().name)}</h2><span class="sec-aside">Block week ${E.blockWeek(now)} of ${BLOCK_WEEKS}</span></div>
+      <ul class="day-list">${E.programDays().map((d) => {
         const done = weekSessions.some((x) => x.dayId === d.id);
-        return `<li><button class="day-row" type="button" data-action="dayPreview" data-day="${d.id}">
+        const up = d.id === nextId && !state.active;
+        return `<li><button class="day-row${up ? ' up' : ''}" type="button" data-action="dayPreview" data-day="${d.id}">
           <span class="plate-dot c-${d.color}">${done ? icon('check', 14) : plateLetter(d)}</span>
           <span class="day-row-main"><span class="day-row-name">${esc(d.name)}</span><span class="day-row-sub">${esc(d.muscles)}</span></span>
-          ${done ? '<span class="tag">Done</span>' : ''}${icon('chevR', 18)}
+          ${up ? '<span class="tag up">Up next</span>' : done ? '<span class="tag">Done</span>' : ''}${icon('chevR', 18)}
         </button></li>`;
       }).join('')}</ul>
+      <p class="fine">Workouts run in order. Do a different one and your week shifts to follow it, so nothing gets skipped.</p>
     </section>
   </div>`;
 }
@@ -186,6 +197,9 @@ actions.dayPreview = (el) => {
   const deload = E.isDeloadWeek();
   openSheet(`
     <div class="sheet-day c-${d.color}"><span class="plate-dot c-${d.color}">${plateLetter(d)}</span><div><h2 class="sheet-title">${esc(d.name)}</h2><p class="sheet-text">${esc(d.blurb)}</p></div></div>
+    ${!state.active && E.rotation().includes(d.id) && d.id !== E.nextUp()
+      ? `<p class="sheet-note">${icon('swap', 18)}<span>Up next was ${esc(DAY[E.nextUp()].name)}. Doing ${esc(d.name)} instead moves your week along: ${esc(DAY[E.nextAfter(d.id)].name)} comes after it.</span></p>`
+      : ''}
     <ol class="preview-list">${d.slots.map((sl) => {
       const ex = EX[sl.ex];
       const target = { sets: deload ? Math.max(1, Math.ceil(sl.sets / 2)) : sl.sets, min: sl.min, max: sl.max, rir: sl.rir, rest: sl.rest };
@@ -233,37 +247,56 @@ actions.deloadNow = () => {
 };
 
 // ---------------------------------------------------------------- plan
+function schedRow(e) {
+  const d = e.dayId ? DAY[e.dayId] : null;
+  const when = `${fmtDate(e.date, { weekday: 'long' })}${e.today ? ' <span class="tag up">Today</span>' : ''}`;
+  let what;
+  if (e.type === 'done') what = `<span class="sched-day done">${icon('check', 16)}${esc(d.name)}</span>`;
+  else if (d) what = `<span class="sched-day"><span class="plate-dot sm c-${d.color}">${plateLetter(d)}</span>${esc(d.name)}</span>`;
+  else what = `<span class="sched-day muted">${e.type === 'missed' ? 'Missed' : 'Rest'}</span>`;
+  return `<div class="sched-row s-${e.type}${e.today ? ' today' : ''}"><span class="sched-dow">${when}</span>${what}</div>`;
+}
+
 function planView() {
   const s = state.settings;
-  const order = Array.from({ length: 7 }, (_, k) => (s.restDay + 1 + k) % 7);
+  const pid = E.programId();
+  const p = E.program();
   return `<div class="page plan">
     <header class="page-head">
       <h1>Your plan</h1>
-      <p class="lede">Push, pull, legs, twice a week. Each muscle gets two sessions and roughly 10–20 hard sets, with heavier A days and higher-rep B days.</p>
+      <p class="lede">${esc(p.blurb)} Each muscle gets roughly 10–20 hard sets a week, with heavier A days and higher-rep B days.</p>
       <a class="btn ghost" href="#/plan/science">${icon('book', 18)} Why this plan works</a>
     </header>
     <section class="sec">
-      <div class="sec-head"><h2>Weekly schedule</h2></div>
-      <div class="sched">${order.map((dow) => {
-        const date = WEEKDAYS[dow];
-        const id = E.scheduleFor(date);
-        return `<div class="sched-row${id ? '' : ' off'}"><span class="sched-dow">${weekdayName(dow)}</span>${id
-          ? `<span class="sched-day"><span class="plate-dot sm c-${DAY[id].color}">${plateLetter(DAY[id])}</span>${esc(DAY[id].name)}</span>`
-          : '<span class="sched-day muted">Rest</span>'}</div>`;
+      <div class="sec-head"><h2>Your split</h2></div>
+      <div class="split-pick" role="radiogroup" aria-label="Training split">${PROGRAM_LIST.map((x) => {
+        const on = x.id === pid;
+        return `<button class="split-opt${on ? ' on' : ''}" type="button" role="radio" aria-checked="${on}" data-action="pickProgram" data-p="${x.id}">
+          <span class="split-top"><span class="split-name">${esc(x.name)}</span><span class="split-check">${on ? icon('check', 16) : ''}</span></span>
+          <span class="split-order" aria-label="Order: ${esc(x.days.map((id) => DAY[id].name).join(', '))}">${x.days.map((id) => `<span class="split-step c-${DAY[id].color}">${esc(DAY[id].short)}</span>`).join('')}</span>
+        </button>`;
       }).join('')}</div>
+    </section>
+    <section class="sec">
+      <div class="sec-head"><h2>This week</h2><span class="sec-aside">Next: ${esc(DAY[E.nextUp()].name)}</span></div>
+      <div class="sched">${E.weekPlan().map(schedRow).join('')}</div>
+      <p class="fine">Your six workouts run in order and repeat. Do a different one and the order carries on from there, so nothing gets skipped.</p>
       <label class="inline-field"><span>Rest day</span><select class="field" data-change="setRestDay">${WEEKDAYS.map((_, dow) => `<option value="${dow}"${dow === s.restDay ? ' selected' : ''}>${weekdayName(dow)}</option>`).join('')}</select></label>
     </section>
-    ${DAYS.map((d0) => {
-      const d = E.getDay(d0.id);
+    ${E.programDays().map((d) => {
+      const partner = (sl, i) => d.slots.find((o, j) => j !== i && sl.pair && o.pair === sl.pair);
       return `<section class="plan-day c-${d.color}">
         <header class="plan-day-head">
           <span class="plate-dot c-${d.color}">${plateLetter(d)}</span>
           <div><h2>${esc(d.name)}</h2><p>${esc(d.muscles)}, ${d.focus.toLowerCase()} focus</p></div>
         </header>
-        <ol class="slot-list">${d.slots.map((sl, i) => `<li><button class="slot" type="button" data-action="slotInfo" data-day="${d.id}" data-idx="${i}">
+        <ol class="slot-list">${d.slots.map((sl, i) => {
+          const mate = partner(sl, i);
+          return `<li${mate ? ' class="paired"' : ''}><button class="slot" type="button" data-action="slotInfo" data-day="${d.id}" data-idx="${i}">
           <span class="slot-name">${esc(EX[sl.ex].name)}${sl.custom ? ' <span class="tag">Custom</span>' : ''}</span>
-          <span class="slot-meta">${sl.sets} × ${sl.min}–${sl.max}, ${sl.rir} RIR, rest ${fmtRest(sl.rest)}</span>
-        </button></li>`).join('')}</ol>
+          <span class="slot-meta">${sl.sets} × ${sl.min}–${sl.max}, ${sl.rir} RIR, ${mate ? `alternate with ${esc(EX[mate.ex].name)}` : `rest ${fmtRest(sl.rest)}`}</span>
+        </button></li>`;
+        }).join('')}</ol>
       </section>`;
     }).join('')}
     <section class="card">
@@ -321,9 +354,26 @@ actions.slotRestore = (el) => {
 actions.resetPlan = async () => {
   const ok = await confirmSheet({ title: 'Restore the original plan?', body: 'Your exercise swaps and set changes will be removed. Logged workouts stay.', ok: 'Restore' });
   if (!ok) return;
-  state.overrides = {};
-  save();
+  E.clearOverrides();
   render();
+};
+
+actions.pickProgram = async (el) => {
+  const pid = el.dataset.p;
+  if (pid === E.programId()) return;
+  const p = PROGRAMS[pid];
+  const startIdx = E.bestStartIndex(pid);
+  const first = DAY[p.days[startIdx]];
+  const why = startIdx > 0 ? ', the day that overlaps least with your last workout' : '';
+  const ok = await confirmSheet({
+    title: `Switch to ${p.name}?`,
+    body: `Your history, PRs and weight recommendations carry over because they're tracked per exercise. Your new order starts with ${esc(first.name)}${why}. You can still start any day you like.`,
+    ok: `Switch to ${p.name}`,
+  });
+  if (!ok) return;
+  E.setProgram(pid);
+  render();
+  toast(`Switched to ${esc(p.name)}. Up next: ${esc(first.name)}`);
 };
 
 // ---------------------------------------------------------------- science
@@ -335,15 +385,17 @@ function refLabel(key) {
 }
 
 function scienceView() {
+  const pid = E.programId();
+  const sections = SCIENCE.filter((s) => !s.programs || s.programs.includes(pid));
   const keys = [];
-  SCIENCE.forEach((s) => s.refs.forEach((r) => { if (!keys.includes(r)) keys.push(r); }));
+  sections.forEach((s) => s.refs.forEach((r) => { if (!keys.includes(r)) keys.push(r); }));
   return `<div class="page science">
     <header class="page-head">
       <a class="back-link" href="#/plan">${icon('chevL', 18)} Plan</a>
       <h1>Why this plan works</h1>
       <p class="lede">What the research says, and how it shaped your program.</p>
     </header>
-    ${SCIENCE.map((s) => `<section class="sci">
+    ${sections.map((s) => `<section class="sci">
       <h2>${esc(s.title)}</h2>
       ${s.body}
       ${s.refs.length ? `<p class="sci-refs">Sources: ${s.refs.map(refLabel).join('; ')}</p>` : ''}
@@ -538,6 +590,7 @@ function profileView() {
       <div class="sec-head"><h2>Settings</h2></div>
       <div class="set-group">
         <label class="set-item"><span class="set-label">Name</span><input class="field compact" value="${esc(s.name)}" placeholder="Optional" data-change="setName" autocomplete="given-name"></label>
+        <a class="set-item" href="#/plan"><span class="set-label">Split<small>Change it on the Plan tab</small></span><span class="set-value">${esc(E.program().name)}${icon('chevR', 18)}</span></a>
         <div class="set-item"><span class="set-label">Units</span><div class="seg">${['lb', 'kg'].map((x) => `<button type="button" class="${s.unit === x ? 'on' : ''}" data-action="setUnit" data-u="${x}" aria-pressed="${s.unit === x}">${x}</button>`).join('')}</div></div>
         <label class="set-item"><span class="set-label">Rest day</span><select class="field compact" data-change="setRestDay">${WEEKDAYS.map((_, dow) => `<option value="${dow}"${dow === s.restDay ? ' selected' : ''}>${weekdayName(dow)}</option>`).join('')}</select></label>
         <div class="set-item"><span class="set-label">Weekly goal<small>Workouts per week for your streak</small></span>
@@ -648,15 +701,19 @@ actions.resetData = async () => {
 
 // ---------------------------------------------------------------- onboarding
 let obUnit = 'lb';
+let obProgram = 'ppl';
 function onboardingView() {
   return `<div class="onb">
     <div class="onb-hero">
       <div class="onb-plate" aria-hidden="true"><span></span></div>
       <h1 class="onb-title">Forge</h1>
-      <p class="onb-lede">A six-day push, pull, legs program that tells you what to lift next and levels you up for showing up.</p>
+      <p class="onb-lede">A six-day training program that tells you what to lift next and levels you up for showing up.</p>
     </div>
     <div class="onb-form">
       <label class="onb-field"><span>What should Forge call you?</span><input class="field" id="onb-name" placeholder="Optional" autocomplete="given-name" maxlength="30"></label>
+      <div class="onb-field"><span>Split</span><div class="seg big" id="onb-program">
+        ${PROGRAM_LIST.map((p) => `<button type="button" class="${obProgram === p.id ? 'on' : ''}" data-action="onbProgram" data-p="${p.id}">${esc(p.name)}</button>`).join('')}
+      </div><small class="onb-hint">You can switch any time from the Plan tab.</small></div>
       <div class="onb-field"><span>Units</span><div class="seg big" id="onb-unit">
         <button type="button" class="${obUnit === 'lb' ? 'on' : ''}" data-action="onbUnit" data-u="lb">Pounds</button>
         <button type="button" class="${obUnit === 'kg' ? 'on' : ''}" data-action="onbUnit" data-u="kg">Kilograms</button>
@@ -671,11 +728,18 @@ actions.onbUnit = (el) => {
   obUnit = el.dataset.u;
   document.querySelectorAll('#onb-unit button').forEach((b) => b.classList.toggle('on', b.dataset.u === obUnit));
 };
+actions.onbProgram = (el) => {
+  obProgram = el.dataset.p;
+  document.querySelectorAll('#onb-program button').forEach((b) => b.classList.toggle('on', b.dataset.p === obProgram));
+};
 actions.onbStart = () => {
   unlockAudio();
   const s = state.settings;
   s.name = document.getElementById('onb-name').value.trim().slice(0, 30);
   s.unit = obUnit;
+  s.program = obProgram;
+  s.programStart = new Date().toISOString();
+  s.programStartIdx = 0;
   s.restDay = +document.getElementById('onb-rest').value;
   s.onboarded = true;
   s.blockStart = E.weekKey(new Date());

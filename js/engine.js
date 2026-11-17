@@ -1,7 +1,7 @@
 // Training logic: schedule, recommendations, PRs, XP, levels, achievements.
 import { state, save, dayKey, parseDayKey, uid } from './store.js';
 import { EX, increment, TRACKED_MUSCLES } from './exercises.js';
-import { DAY, DAYS, ROTATION, BLOCK_WEEKS } from './program.js';
+import { DAY, PROGRAMS, BLOCK_WEEKS } from './program.js';
 
 const DAY_MS = 86400000;
 
@@ -26,7 +26,11 @@ export function setOverride(dayId, idx, patch) {
   save();
 }
 
-export const hasOverrides = () => Object.keys(state.overrides).length > 0;
+export const hasOverrides = () => rotation().some((id) => state.overrides[id]);
+export function clearOverrides() {
+  for (const id of rotation()) delete state.overrides[id];
+  save();
+}
 
 // ---------------------------------------------------------------- calendar
 export function addDays(d, n) {
@@ -41,11 +45,88 @@ export function startOfDay(d) {
 }
 const daysBetween = (a, b) => Math.round((startOfDay(b) - startOfDay(a)) / DAY_MS);
 
-export function scheduleFor(date) {
-  const dow = date.getDay();
-  const rd = state.settings.restDay;
-  if (dow === rd) return null;
-  return ROTATION[(dow - rd - 1 + 7) % 7];
+export const isRestDay = (date) => date.getDay() === state.settings.restDay;
+
+// ---------------------------------------------------------------- program & rotation
+export const programId = () => (PROGRAMS[state.settings.program] ? state.settings.program : 'ppl');
+export const program = () => PROGRAMS[programId()];
+export const rotation = () => program().days;
+export const programDays = () => rotation().map((id) => getDay(id));
+
+// When switching programs, start on the day that shares the fewest main muscles
+// with a workout from the last two days, so nothing gets hammered back to back.
+export function bestStartIndex(pid) {
+  const days = PROGRAMS[pid].days;
+  const last = state.sessions[state.sessions.length - 1];
+  if (!last || Date.now() - new Date(last.start).getTime() > 2 * DAY_MS) return 0;
+  // Main muscles count 1, helpers ½ (same as the weekly set counter).
+  const loadOf = (exIds) => {
+    const m = {};
+    for (const id of exIds) {
+      const ex = EX[id];
+      if (!ex) continue;
+      for (const p of ex.primary) m[p] = 1;
+      for (const s of ex.secondary) m[s] = Math.max(m[s] || 0, 0.5);
+    }
+    return m;
+  };
+  const used = loadOf(last.items.map((it) => it.ex));
+  const scores = days.map((id) => {
+    const day = loadOf(getDay(id).slots.map((sl) => sl.ex));
+    return Object.keys(day).reduce((a, m) => a + day[m] * (used[m] || 0), 0);
+  });
+  // Earliest day in the order that's within a hair of the least overlap.
+  const min = Math.min(...scores);
+  return scores.findIndex((sc) => sc <= min + 0.5);
+}
+
+export function setProgram(pid) {
+  state.settings.programStartIdx = bestStartIndex(pid);
+  state.settings.program = pid;
+  state.settings.programStart = new Date().toISOString();
+  save();
+}
+
+// Workouts run in order. The next one is whatever follows your most recent workout
+// in this program, so doing a different day simply moves the rest of the order along.
+export function nextUpIndex() {
+  const rot = rotation();
+  const since = state.settings.programStart || '';
+  for (let i = state.sessions.length - 1; i >= 0; i--) {
+    const s = state.sessions[i];
+    if (s.start < since) break;
+    const k = rot.indexOf(s.dayId);
+    if (k >= 0) return (k + 1) % rot.length;
+  }
+  return (state.settings.programStartIdx || 0) % rot.length;
+}
+export const nextUp = () => rotation()[nextUpIndex()];
+export function nextAfter(dayId) {
+  const rot = rotation();
+  return rot[(rot.indexOf(dayId) + 1) % rot.length];
+}
+
+// This week: what you did on past days, plus upcoming workouts in order on the
+// remaining training days.
+export function weekPlan(now = new Date()) {
+  const rot = rotation();
+  const today = dayKey(now);
+  const a = state.active;
+  const activeToday = a && dayKey(new Date(a.start)) === today && rot.includes(a.dayId);
+  let idx = activeToday ? (rot.indexOf(a.dayId) + 1) % rot.length : nextUpIndex();
+  return weekDays(now).map((d) => {
+    const key = dayKey(d);
+    const ses = sessionsOn(d);
+    const rest = isRestDay(d);
+    const base = { date: d, key, today: key === today, rest };
+    if (ses.length) return { ...base, type: 'done', dayId: ses[ses.length - 1].dayId, sessions: ses };
+    if (key < today) return { ...base, type: rest ? 'rest' : 'missed' };
+    if (key === today && activeToday) return { ...base, type: 'active', dayId: a.dayId };
+    if (rest) return { ...base, type: 'rest' };
+    const dayId = rot[idx];
+    idx = (idx + 1) % rot.length;
+    return { ...base, type: 'planned', dayId };
+  });
 }
 
 // Weeks start the day after the rest day (rest day ends the week).
@@ -302,12 +383,16 @@ export function makeItem(exId, target, slot, deload) {
 export function startSession(dayId) {
   const day = getDay(dayId);
   const deload = isDeloadWeek();
-  const items = day.slots.map((sl) => makeItem(sl.ex, {
-    sets: deload ? Math.max(1, Math.ceil(sl.sets / 2)) : sl.sets,
-    min: sl.min, max: sl.max,
-    rir: deload ? '3–4' : sl.rir,
-    rest: sl.rest,
-  }, sl.idx, deload));
+  const items = day.slots.map((sl) => {
+    const it = makeItem(sl.ex, {
+      sets: deload ? Math.max(1, Math.ceil(sl.sets / 2)) : sl.sets,
+      min: sl.min, max: sl.max,
+      rir: deload ? '3–4' : sl.rir,
+      rest: sl.rest,
+    }, sl.idx, deload);
+    it.pair = sl.pair || null;
+    return it;
+  });
   state.active = {
     id: uid(), dayId, start: new Date().toISOString(), deload, items,
     restEnd: null, restTotal: 0, open: 0,
@@ -579,8 +664,8 @@ export function muscleSets(date = new Date(), includeActive = true) {
 
 export function plannedMuscleSets() {
   const out = Object.fromEntries(TRACKED_MUSCLES.map((m) => [m, 0]));
-  for (const d of DAYS) {
-    for (const sl of getDay(d.id).slots) {
+  for (const d of programDays()) {
+    for (const sl of d.slots) {
       const ex = EX[sl.ex];
       for (const m of ex.primary) if (m in out) out[m] += sl.sets;
       for (const m of ex.secondary) if (m in out) out[m] += sl.sets / 2;

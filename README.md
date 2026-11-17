@@ -2,8 +2,14 @@
 
 A single-user workout tracker and planner, built as an installable offline web app (PWA).
 
-- **6-day Push / Pull / Legs program**, each muscle trained twice a week with ~10–20 hard sets.
-  A days lean heavy (strength), B days lean on moderate loads and isolation (hypertrophy).
+- **Two 6-day splits you can switch between** on the Plan tab, each training every muscle twice a
+  week with ~10–20 hard sets. A days lean heavy (strength), B days lean on moderate loads and isolation.
+  - **Push / Pull / Legs**: the least overlap between days.
+  - **Arnold split** (chest & back, legs, shoulders & arms): opposing exercises are alternated
+    set-for-set to save time, with legs placed between the upper days to limit overlap.
+- **Workouts run in order, not on fixed weekdays.** Do a different day and the rest of the week
+  re-flows from it, so nothing gets skipped. Switching splits starts you on the day that overlaps
+  least with your last workout.
 - **Recommended weight and reps** for every exercise using double progression: add reps at the
   same weight until every set hits the top of the range, then add the smallest weight jump.
   It also suggests lighter weights when you fall below the range, and a reset after a 3-session stall.

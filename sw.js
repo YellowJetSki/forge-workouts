@@ -1,6 +1,6 @@
 // Forge service worker: cache the app shell so it opens and works offline.
 // Bump VERSION whenever any app file changes so phones pick up the update.
-const VERSION = 'forge-v1.1.0';
+const VERSION = 'forge-v1.1.1';
 const FONT_CACHE = 'forge-fonts';
 const SHELL = [
   './',

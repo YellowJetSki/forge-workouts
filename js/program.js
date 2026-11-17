@@ -245,8 +245,8 @@ export const SCIENCE = [
     refs: ['morton2018'],
   },
   {
-    title: 'Built for Movati Kanata',
-    body: `<p>The plan assumes a full-service floor: barbells and racks, dumbbells, a Smith machine, cable stations and common plate-loaded and selectorized machines, which Movati Kanata's strength floor should cover. I couldn't confirm their exact machine list, so every exercise can be swapped. If something is missing or taken, tap <strong>Swap</strong> during your workout and pick an option that trains the same muscles.</p>`,
+    title: 'Built for a full gym',
+    body: `<p>The plan assumes a full-service strength floor: barbells and racks, dumbbells, a Smith machine, cable stations and common plate-loaded and selectorized machines. Every gym's lineup is a little different, so every exercise can be swapped. If something is missing or taken, tap <strong>Swap</strong> during your workout and pick an option that trains the same muscles.</p>`,
     refs: [],
   },
 ];

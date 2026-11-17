@@ -14,7 +14,7 @@ import {
   renderSession, sessionTick, summaryView, levelBar, renderDock, exerciseInfoHTML, fmtRest, muscleLine, lastFinish,
 } from './session.js';
 
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const u = () => state.settings.unit;
 const WEEKDAYS = Array.from({ length: 7 }, (_, d) => new Date(2024, 0, 7 + d)); // Sun..Sat
 const weekdayName = (dow, style = 'long') => WEEKDAYS[dow].toLocaleDateString(undefined, { weekday: style });

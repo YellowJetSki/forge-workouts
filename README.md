@@ -7,6 +7,10 @@ A single-user workout tracker and planner, built as an installable offline web a
   - **Push / Pull / Legs**: the least overlap between days.
   - **Arnold split** (chest & back, legs, shoulders & arms): opposing exercises are alternated
     set-for-set to save time, with legs placed between the upper days to limit overlap.
+  - **Kettlebell circuits**: a home program for the bells you own (set them in Profile; default
+    2 × 36 lb + 1 × 50 lb). Strength days built on double-bell complexes, muscle-building circuits
+    taken close to failure, and Simple & Sinister practice days. With fixed bells, progression goes
+    reps → next bell you own → an extra set → slower lowering.
 - **Workouts run in order, not on fixed weekdays.** Do a different day and the rest of the week
   re-flows from it, so nothing gets skipped. Switching splits starts you on the day that overlaps
   least with your last workout.

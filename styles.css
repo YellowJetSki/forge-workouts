@@ -238,6 +238,8 @@ textarea.field { padding: 12px 14px; min-height: 92px; resize: vertical; line-he
 .seg button.on { background: var(--chalk); color: var(--floor); }
 .seg.big { display: flex; }
 .seg.big button { flex: 1; height: 44px; }
+.seg.stack { display: grid; gap: 2px; border-radius: 18px; background: var(--surface); }
+.seg.stack button { border-radius: 14px; }
 
 .stepper { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 999px; background: var(--floor); }
 .stepper button {
@@ -512,6 +514,8 @@ textarea.field { padding: 12px 14px; min-height: 92px; resize: vertical; line-he
   cursor: pointer;
 }
 .slot-list li:last-child .slot { border-bottom: 0; }
+.slot-list .circuit-head { padding: 12px 14px 4px 18px; color: var(--day-ink); font-size: 13px; font-weight: 700; }
+.slot-list .circuit-head ~ .paired .slot { padding-left: 26px; }
 .slot-name { font-weight: 700; }
 .slot-meta { color: var(--muted); font-size: 13.5px; }
 
@@ -695,7 +699,10 @@ a.set-item { color: inherit; text-decoration: none; }
 .rec { margin-bottom: 10px; padding: 12px 14px; border-radius: var(--r-md); background: var(--raised); }
 .rec-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .rec-tag { padding: 3px 10px; border-radius: 999px; background: var(--floor); color: var(--muted); font-size: 13px; font-weight: 700; }
-.rec-up .rec-tag { background: var(--gold); color: var(--gold-ink); }
+.rec-up .rec-tag, .rec-sets .rec-tag { background: var(--gold); color: var(--gold-ink); }
+.rec-mix .rec-tag { background: var(--gold); color: var(--gold-ink); }
+.rec-density .rec-tag,
+.rec-tempo .rec-tag { background: transparent; color: var(--gold); box-shadow: inset 0 0 0 1.5px var(--gold); }
 .rec-same .rec-tag { background: transparent; color: var(--day-ink); box-shadow: inset 0 0 0 1.5px var(--day); }
 .rec-down .rec-tag, .rec-stall .rec-tag { background: transparent; color: var(--flame); box-shadow: inset 0 0 0 1.5px var(--flame); }
 .rec-target { display: flex; align-items: baseline; gap: 2px; }

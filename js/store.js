@@ -29,6 +29,7 @@ function defaults() {
       program: 'ppl',
       programStart: null, // ISO time the current program was chosen
       programStartIdx: 0, // where the order starts if nothing's been done since
+      kbs: [36, 36, 50], // kettlebells you own, in your unit
     },
     overrides: {}, // { dayId: { slotIndex: { ex, sets } } }
     sessions: [],
@@ -126,6 +127,8 @@ export function convertUnits(to) {
   state.sessions.forEach(fixSession);
   if (state.active) fixSession(state.active);
   state.bodyweight.forEach((b) => (b.w = conv(b.w)));
+  // Kettlebells come in round sizes: snap to the nearest whole unit.
+  state.settings.kbs = (state.settings.kbs || []).map((w) => Math.round(w * f));
   state.settings.unit = to;
   save();
 }

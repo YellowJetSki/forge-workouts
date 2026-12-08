@@ -48,6 +48,8 @@ export const GROUPS = {
   glute: 'Glute',
   calf: 'Calf raise',
   abs: 'Core',
+  ballistic: 'Kettlebell ballistic',
+  kb_complex: 'Kettlebell complex',
 };
 
 export const EQUIP = {
@@ -59,10 +61,15 @@ export const EQUIP = {
   plate: 'Plate-loaded',
   smith: 'Smith machine',
   bodyweight: 'Bodyweight',
+  kettlebell: 'Kettlebell',
 };
+
+export const equipLabel = (e) => (e.kb === 'double' ? 'Two kettlebells' : EQUIP[e.equip]);
 
 // load: 'weight' (log the load), 'bodyweight' (log added load, 0 = bodyweight),
 // 'assisted' (log assistance; less is harder). plates: show the plate calculator.
+// kb: 'single' | 'double' for kettlebell moves (weight is logged per bell).
+// hardness: how much a set counts toward weekly hard sets (ballistic practice = ½).
 const x = (id, name, group, equip, primary, secondary, cues, extra = {}) => ({
   id, name, group, equip, primary, secondary, cues, load: 'weight', plates: false, ...extra,
 });
@@ -622,14 +629,170 @@ export const EXERCISES = [
     'Curl up, don\'t sit up.',
     'Hold a plate to your chest for load.',
   ], { load: 'bodyweight' }),
+
+  // ================================================================ kettlebell
+  // ---------- Ballistics ----------
+  x('kb_swing_2h', 'Two-Hand Kettlebell Swing', 'ballistic', 'kettlebell', ['glutes', 'hamstrings'], ['back', 'lowerBack', 'forearms'], [
+    'Hike the bell back high between your thighs, like a football snap.',
+    'Snap your hips forward and squeeze your glutes; your arms only guide the bell to chest height.',
+    'Let the bell float, then hinge as it drops. Don\'t squat it.',
+  ], { kb: 'single', kbStart: 'heavy', hardness: 0.5 }),
+  x('kb_swing_1h', 'One-Arm Kettlebell Swing', 'ballistic', 'kettlebell', ['glutes', 'hamstrings'], ['back', 'abs', 'forearms'], [
+    'Same hip snap as the two-hand swing, shoulder packed down.',
+    'Resist the twist: keep shoulders and hips square.',
+    'Switch hands each set and log every rep in the set.',
+  ], { kb: 'single', hardness: 0.5, kbMix: true }),
+  x('kb_snatch', 'Kettlebell Snatch', 'ballistic', 'kettlebell', ['glutes', 'hamstrings'], ['back', 'traps', 'frontDelts', 'forearms'], [
+    'Hike like a swing, then pull the bell close and punch through overhead.',
+    'Lock out with the bell resting on the back of your forearm, no flipping.',
+    'Learn it with the lighter bell. Reps are per arm.',
+  ], { kb: 'single', hardness: 0.5 }),
+  x('kb_double_clean', 'Double Kettlebell Clean', 'ballistic', 'kettlebell', ['glutes', 'hamstrings'], ['back', 'traps', 'forearms'], [
+    'Hike both bells back between your legs.',
+    'Drive the hips and keep your elbows close so the bells roll onto your forearms.',
+    'Catch in the rack with soft knees, no banging.',
+  ], { kb: 'double', hardness: 0.5 }),
+
+  // ---------- Complex ----------
+  x('kb_abc', 'Armor Building Complex', 'kb_complex', 'kettlebell', ['quads'], ['glutes', 'frontDelts', 'hamstrings', 'triceps', 'back', 'abs'], [
+    'One rep is 2 double cleans, 1 double press and 3 double front squats.',
+    'Clean, clean, press, then squat three times straight from the rack.',
+    'Breathe in the rack between moves; end the set when form slips.',
+  ], { kb: 'double' }),
+
+  // ---------- Press ----------
+  x('kb_double_press', 'Double Kettlebell Press', 'press_vertical', 'kettlebell', ['frontDelts'], ['triceps', 'sideDelts', 'abs'], [
+    'Start in the rack: forearms vertical, glutes and abs tight.',
+    'Press both bells up and slightly out, biceps finishing by your ears.',
+    'Pull them back down to the rack under control.',
+  ], { kb: 'double' }),
+  x('kb_double_cp', 'Double Kettlebell Clean & Press', 'press_vertical', 'kettlebell', ['frontDelts'], ['triceps', 'sideDelts', 'glutes', 'hamstrings', 'abs'], [
+    'Clean both bells to the rack every rep.',
+    'Press to a full lockout, lower to the rack, then drop straight into the next clean.',
+    'End the set before you have to grind a rep.',
+  ], { kb: 'double' }),
+  x('kb_press_1h', 'One-Arm Kettlebell Press', 'press_vertical', 'kettlebell', ['frontDelts'], ['triceps', 'sideDelts', 'abs'], [
+    'Clean the bell to the rack and squeeze your free fist.',
+    'Press to a full lockout without leaning back.',
+    'Reps are per arm.',
+  ], { kb: 'single' }),
+  x('kb_floor_press', 'Double Kettlebell Floor Press', 'press_flat', 'kettlebell', ['chest', 'triceps'], ['frontDelts'], [
+    'Lie on the floor; upper arms rest on the floor at the bottom.',
+    'Pause with elbows down, then press both bells up.',
+    'Wrists straight, elbows about 45° from your sides.',
+  ], { kb: 'double' }),
+  x('kb_pushup', 'Push-Up on Kettlebells', 'press_flat', 'kettlebell', ['chest'], ['triceps', 'frontDelts', 'abs'], [
+    'Hands on two bells for a deeper stretch than floor push-ups.',
+    'Lower until your chest dips between the handles.',
+    'Too easy? Take 3 seconds to lower. Log 0 unless you add weight.',
+  ], { load: 'bodyweight' }),
+
+  // ---------- Squat & single-leg ----------
+  x('kb_double_front_squat', 'Double Kettlebell Front Squat', 'squat', 'kettlebell', ['quads', 'glutes'], ['adductors', 'abs', 'back'], [
+    'Bells in the rack, elbows tucked against your ribs.',
+    'Sit down between your heels, chest tall, as deep as you can own.',
+    'Drive up through the whole foot; don\'t let the bells pull you forward.',
+  ], { kb: 'double' }),
+  x('kb_goblet_squat', 'Kettlebell Goblet Squat', 'squat', 'kettlebell', ['quads', 'glutes'], ['adductors', 'abs'], [
+    'Hold the bell by the horns at your chest.',
+    'Elbows inside your knees at the bottom; pause for a beat.',
+    'Heels on a plate or book shifts more work to the quads.',
+  ], { kb: 'single', kbStart: 'heavy' }),
+  x('kb_reverse_lunge', 'Double Kettlebell Reverse Lunge', 'lunge', 'kettlebell', ['quads', 'glutes'], ['adductors'], [
+    'Bells in the rack or hanging at your sides.',
+    'Step back and drop the back knee straight down.',
+    'Reps are per leg.',
+  ], { kb: 'double' }),
+  x('kb_bss', 'Kettlebell Bulgarian Split Squat', 'lunge', 'kettlebell', ['quads', 'glutes'], ['adductors'], [
+    'Rear foot on a couch, chair or bench; bells at your sides.',
+    'Sink straight down until the back knee nearly touches.',
+    'Reps are per leg.',
+  ], { kb: 'double' }),
+  x('kb_calf', 'Single-Leg Kettlebell Calf Raise', 'calf', 'kettlebell', ['calves'], [], [
+    'Stand on a step, bell in the same-side hand, other hand on a wall.',
+    'Lower the heel deep and pause in the stretch.',
+    'Reps are per leg.',
+  ], { kb: 'single', kbStart: 'heavy' }),
+
+  // ---------- Hinge ----------
+  x('kb_double_rdl', 'Double Kettlebell Romanian Deadlift', 'hinge', 'kettlebell', ['hamstrings', 'glutes'], ['lowerBack', 'forearms'], [
+    'Bells in front of your thighs, soft knees.',
+    'Push your hips back until the hamstrings are deeply stretched.',
+    'A slow 3-second lowering makes light bells count.',
+  ], { kb: 'double' }),
+  x('kb_sl_rdl', 'Single-Leg Kettlebell RDL', 'hinge', 'kettlebell', ['hamstrings', 'glutes'], ['lowerBack', 'abs'], [
+    'Bell in the hand opposite the working leg.',
+    'Hinge on one leg, back leg reaching long behind you.',
+    'Reps are per leg.',
+  ], { kb: 'single' }),
+
+  // ---------- Pull ----------
+  x('kb_double_row', 'Double Kettlebell Bent-Over Row', 'row', 'kettlebell', ['back'], ['rearDelts', 'biceps', 'lowerBack'], [
+    'Hinge to about 45° with a flat back, bells hanging.',
+    'Row both bells to your lower ribs.',
+    'Let them hang long at the bottom for a stretch.',
+  ], { kb: 'double' }),
+  x('kb_row_1h', 'One-Arm Kettlebell Row', 'row', 'kettlebell', ['back'], ['rearDelts', 'biceps'], [
+    'Free hand on a chair or your knee, back flat.',
+    'Pull the bell toward your hip.',
+    'Reps are per arm.',
+  ], { kb: 'single', kbStart: 'heavy' }),
+  x('kb_gorilla_row', 'Kettlebell Gorilla Row', 'row', 'kettlebell', ['back'], ['rearDelts', 'biceps', 'abs'], [
+    'Wide stance, hinged low, a bell between your feet on each side.',
+    'Row one bell while pressing the other into the floor, then switch.',
+    'Reps are per arm.',
+  ], { kb: 'double' }),
+  x('kb_rear_row', 'Kettlebell Rear Delt Row', 'rear_delt', 'kettlebell', ['rearDelts'], ['back', 'traps'], [
+    'Hinge forward, bell in one hand, arm hanging.',
+    'Row toward your upper chest with the elbow flared wide.',
+    'Squeeze the back of the shoulder; reps are per arm.',
+  ], { kb: 'single' }),
+  x('kb_pullover', 'Kettlebell Pullover', 'lat_iso', 'kettlebell', ['back'], ['chest'], [
+    'Lie on the floor holding the bell by the horns over your chest.',
+    'Lower it behind your head with soft elbows until your lats stretch.',
+    'Pull it back over your chest.',
+  ], { kb: 'single' }),
+
+  // ---------- Arms & shoulders ----------
+  x('kb_curl', 'Double Kettlebell Curl', 'curl', 'kettlebell', ['biceps'], ['forearms'], [
+    'Hold the bells by the handles, palms forward.',
+    'Curl both up without swinging, elbows pinned.',
+    'Take 3 seconds on the way down.',
+  ], { kb: 'double' }),
+  x('kb_oh_ext', 'Kettlebell Overhead Triceps Extension', 'triceps_overhead', 'kettlebell', ['triceps'], [], [
+    'Hold the bell by the horns behind your head, elbows pointing up.',
+    'Lower deep for a full stretch, then extend.',
+    'Keep your ribs down; don\'t arch.',
+  ], { kb: 'single' }),
+  x('kb_upright_row', 'Kettlebell Upright Row', 'lateral', 'kettlebell', ['sideDelts'], ['traps', 'biceps'], [
+    'Both hands on the handle, arms long.',
+    'Lead with the elbows, pulling to mid-chest height.',
+    'Keep elbows no higher than your shoulders.',
+  ], { kb: 'single' }),
+
+  // ---------- Core ----------
+  x('kb_tgu', 'Turkish Get-Up', 'abs', 'kettlebell', ['abs'], ['frontDelts', 'glutes', 'triceps'], [
+    'Eyes on the bell, arm locked the whole time.',
+    'Roll to elbow, to hand, bridge, sweep the leg through, kneel, stand. Then reverse it.',
+    'One rep is up and back down. Alternate sides each set.',
+  ], { kb: 'single', hardness: 0.5, kbMix: true }),
+  x('kb_windmill', 'Kettlebell Windmill', 'abs', 'kettlebell', ['abs'], ['glutes', 'hamstrings', 'frontDelts'], [
+    'Bell locked overhead, feet turned about 45° away from it.',
+    'Push your hip out and slide the free hand down your leg, eyes on the bell.',
+    'Reps are per side.',
+  ], { kb: 'single' }),
 ];
+
+// Exercises that need nothing but kettlebells (and the floor).
+const KB_FRIENDLY = new Set(['pushup', 'sissy_squat']);
+export const isKettlebellOnly = (e) => e.equip === 'kettlebell' || KB_FRIENDLY.has(e.id);
 
 export const EX = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
 
 // Smallest sensible jump for each kind of equipment.
 const INCREMENTS = {
-  lb: { barbell: 5, ez: 5, smith: 5, dumbbell: 5, cable: 5, machine: 10, plate: 10, bodyweight: 5 },
-  kg: { barbell: 2.5, ez: 2.5, smith: 2.5, dumbbell: 2, cable: 2.5, machine: 5, plate: 5, bodyweight: 2.5 },
+  lb: { barbell: 5, ez: 5, smith: 5, dumbbell: 5, cable: 5, machine: 10, plate: 10, bodyweight: 5, kettlebell: 9 },
+  kg: { barbell: 2.5, ez: 2.5, smith: 2.5, dumbbell: 2, cable: 2.5, machine: 5, plate: 5, bodyweight: 2.5, kettlebell: 4 },
 };
 
 export function increment(ex, unit) {
@@ -641,9 +804,10 @@ export function alternativesFor(exId, excludeIds = []) {
   const ex = EX[exId];
   if (!ex) return { same: [], related: [] };
   const skip = new Set([exId, ...excludeIds]);
-  const same = EXERCISES.filter((e) => e.group === ex.group && !skip.has(e.id));
-  const related = EXERCISES.filter(
-    (e) => e.group !== ex.group && !skip.has(e.id) && e.primary.some((m) => ex.primary.includes(m)),
-  );
+  // Kettlebell moves only swap for other kettlebell-only moves, and gym moves for gym moves.
+  const kbOnly = isKettlebellOnly(ex);
+  const pool = EXERCISES.filter((e) => !skip.has(e.id) && (kbOnly ? isKettlebellOnly(e) : e.equip !== 'kettlebell'));
+  const same = pool.filter((e) => e.group === ex.group);
+  const related = pool.filter((e) => e.group !== ex.group && e.primary.some((m) => ex.primary.includes(m)));
   return { same, related };
 }

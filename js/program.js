@@ -142,6 +142,87 @@ export const DAYS = [
       s('bar_pushdown', 2, 12, 15, '0–1', 75, 'A high-rep triceps finisher.', 'c'),
     ],
   },
+
+  // ---------------------------------------------------------------- Kettlebell circuits
+  // Built for 2 × 36 lb + 1 × 50 lb. Letters group moves into circuits; `circuits`
+  // sets the rest between moves (station) and after each full round (round).
+  {
+    id: 'kbArmorA', name: 'Armor A', kind: 'kb', color: 'red', focus: 'Strength',
+    muscles: 'Full body, double bells',
+    blurb: 'Dan John\'s Armor Building Complex, building toward 30 in 30 minutes, then a pull-push-hinge circuit.',
+    circuits: { b: { station: 30, round: 90 } },
+    slots: [
+      s('kb_abc', 10, 2, 3, '2', 45, 'Dan John\'s Armor Building Complex: 2 double cleans, 1 double press, 3 double front squats. His Armor Building Formula works up to 30 complexes in 30 minutes; 10 sets of 3 gets you there.'),
+      s('kb_double_row', 3, 8, 15, '1', 60, 'Rowing balances all the pressing and builds the upper back.', 'b'),
+      s('kb_pushup', 3, 10, 20, '1', 60, 'Push-ups on the bells add a deeper chest stretch than the floor.', 'b'),
+      s('kb_sl_rdl', 3, 8, 12, '1', 60, 'Single-leg hinging makes the 36 or 50 heavy for your hamstrings.', 'b'),
+    ],
+  },
+  {
+    id: 'kbBuildA', name: 'Builder A', kind: 'kb', color: 'blue', focus: 'Muscle',
+    muscles: 'Legs, chest, back, triceps',
+    blurb: 'High-rep circuits taken close to failure, the way light bells build muscle.',
+    circuits: { a: { station: 20, round: 90 }, b: { station: 20, round: 75 } },
+    slots: [
+      s('kb_goblet_squat', 4, 10, 20, '0–1', 60, 'Slow, deep goblet squats with the 50 take your quads close to failure.', 'a'),
+      s('kb_floor_press', 4, 10, 20, '0–1', 60, 'Double floor press for chest and triceps.', 'a'),
+      s('kb_row_1h', 4, 10, 15, '0–1', 60, 'One-arm rows let the 50 load your back properly.', 'a'),
+      s('kb_oh_ext', 4, 10, 15, '0–1', 60, 'Overhead extensions grew the triceps about 1.4× more than pushdowns (Maeo 2023).', 'a'),
+      s('kb_reverse_lunge', 3, 8, 12, '0–1', 60, 'Single-leg work doubles the effective load on each leg.', 'b'),
+      s('kb_curl', 3, 8, 15, '0–1', 60, 'Direct biceps work; take 3 seconds on the way down.', 'b'),
+      s('kb_upright_row', 3, 10, 15, '0–1', 60, 'Side delts get little from pressing, so they get their own move.', 'b'),
+      s('kb_calf', 3, 12, 20, '0–1', 60, 'Pausing in the stretched position grew the calves more (Kassiano 2023).', 'b'),
+    ],
+  },
+  {
+    id: 'kbSinA', name: 'Sinister A', kind: 'kb', color: 'green', focus: 'Practice',
+    muscles: 'Hips, core, shoulders',
+    blurb: 'Pavel Tsatsouline\'s Simple & Sinister: 100 one-arm swings and 10 get-ups, done as a circuit.',
+    circuits: { a: { station: 30, round: 45 } },
+    slots: [
+      s('kb_swing_1h', 10, 10, 10, '3+', 45, 'Pavel\'s Simple & Sinister: 10 sets of 10 one-arm swings, switching hands each set. Pavel does all the swings first, then the get-ups; tap Do one at a time for his original order. Rest until you can talk easily.', 'a'),
+      s('kb_tgu', 10, 1, 1, '3+', 45, 'Ten get-ups, alternating sides. Pavel moves up by doing a couple of sets with a heavier bell and adding more over time; Forge plans that mix for you.', 'a'),
+    ],
+  },
+  {
+    id: 'kbArmorB', name: 'Armor B', kind: 'kb', color: 'red', focus: 'Strength',
+    muscles: 'Full body, double bells',
+    blurb: 'Double clean & presses alternated with front squats, Geoff Neupert style, then a hinge-and-pull circuit.',
+    circuits: { a: { station: 60, round: 60 }, b: { station: 30, round: 90 } },
+    slots: [
+      s('kb_double_cp', 5, 5, 10, '1–2', 90, 'Geoff Neupert\'s Dry Fighting Weight and The Giant are built on double clean & presses. The Giant uses bells you can press about 10 times "for strength and hypertrophy", which suits a pair of 36s.', 'a'),
+      s('kb_double_front_squat', 5, 5, 10, '1–2', 90, 'Dry Fighting Weight alternates the clean & press with double front squats. Squats load the quads while the shoulders rest.', 'a'),
+      s('kb_double_rdl', 3, 10, 15, '1', 60, 'Slow Romanian deadlifts stretch the hamstrings under load.', 'b'),
+      s('kb_gorilla_row', 3, 8, 12, '1', 60, 'Alternating rows from a deep hinge hammer the back.', 'b'),
+      s('kb_pushup', 3, 10, 20, '1', 60, 'More chest volume with a deep stretch.', 'b'),
+    ],
+  },
+  {
+    id: 'kbBuildB', name: 'Builder B', kind: 'kb', color: 'blue', focus: 'Muscle',
+    muscles: 'Legs, back, shoulders, arms',
+    blurb: 'Split squats, pullovers and presses, then a shoulders, triceps and calves circuit.',
+    circuits: { a: { station: 20, round: 90 }, b: { station: 20, round: 75 } },
+    slots: [
+      s('kb_bss', 4, 8, 12, '0–1', 60, 'Bulgarian split squats make a pair of 36s a serious leg stimulus.', 'a'),
+      s('kb_pullover', 4, 10, 15, '0–1', 60, 'Pullovers train the lats through a long stretch.', 'a'),
+      s('kb_press_1h', 4, 6, 12, '1', 60, 'One-arm presses let you use the 50 overhead.', 'a'),
+      s('kb_curl', 4, 8, 15, '0–1', 60, 'Second biceps session of the week.', 'a'),
+      s('kb_upright_row', 3, 10, 15, '0–1', 60, 'Second side-delt session.', 'b'),
+      s('kb_rear_row', 3, 10, 15, '0–1', 60, 'Rear delts barely work in kettlebell pressing, so they get a direct move.', 'b'),
+      s('kb_oh_ext', 3, 10, 15, '0–1', 60, 'Second triceps session, in the stretched position.', 'b'),
+      s('kb_calf', 3, 12, 20, '0–1', 60, 'Second calf session, paused in the stretch.', 'b'),
+    ],
+  },
+  {
+    id: 'kbSinB', name: 'Sinister B', kind: 'kb', color: 'green', focus: 'Practice',
+    muscles: 'Hips, core, shoulders',
+    blurb: 'Simple & Sinister again: swings and get-ups as a circuit, crisp and unhurried.',
+    circuits: { a: { station: 30, round: 45 } },
+    slots: [
+      s('kb_swing_1h', 10, 10, 10, '3+', 45, 'Ten crisp one-arm swings per set, switching hands each set.', 'a'),
+      s('kb_tgu', 10, 1, 1, '3+', 45, 'One slow get-up per set, alternating sides.', 'a'),
+    ],
+  },
 ];
 
 for (const d of DAYS) d.short = d.short || d.name;
@@ -161,6 +242,12 @@ export const PROGRAMS = {
     name: 'Arnold split',
     blurb: 'Chest & back, legs, shoulders & arms, each twice a week. Dedicated arm and shoulder days, with sets alternated in pairs.',
     days: ['cbA', 'legsA', 'saA', 'cbB', 'legsB', 'saB'],
+  },
+  kettlebell: {
+    id: 'kettlebell',
+    name: 'Kettlebell circuits',
+    blurb: 'Kettlebells only, at home. Two strength days, two muscle-building circuit days and two Simple & Sinister practice days.',
+    days: ['kbArmorA', 'kbBuildA', 'kbSinA', 'kbArmorB', 'kbBuildB', 'kbSinB'],
   },
 };
 export const PROGRAM_LIST = Object.values(PROGRAMS);
@@ -185,12 +272,66 @@ export const SCIENCE = [
     refs: ['schoenfeld2019freq', 'ramoscampo2024', 'paz2017', 'weakley2017', 'zhang2025'],
   },
   {
+    programs: ['kettlebell'],
+    title: 'What the strongest kettlebell coaches do',
+    body: `<p>The plan takes its backbone from three well-known coaches and fits it to your bells:</p>
+<ul>
+<li><strong>Pavel Tsatsouline's Simple &amp; Sinister</strong> (StrongFirst): 10 sets of 10 one-arm swings and 10 Turkish get-ups. The men's "Simple" standard is a 32&nbsp;kg (70&nbsp;lb) bell for both. You move up by doing a few sets with a heavier bell and adding more over time. Your Sinister days use that method with the 36 and the 50.</li>
+<li><strong>Dan John's Armor Building Formula</strong>: built on the Armor Building Complex (2 double cleans, 1 double press, 3 double front squats), working up to 30 complexes in 30 minutes, alternated with high-rep press days. Armor A builds to the same 30.</li>
+<li><strong>Geoff Neupert's Dry Fighting Weight and The Giant</strong>: double clean &amp; presses alternated with double front squats. The Giant deliberately uses bells you can press about 10 times, aiming for both strength and muscle growth. Armor B follows that pattern with your 36s.</li>
+</ul>
+<p>The Builder days are Forge's own: higher-rep circuits for what those programs train less, like chest, side and rear delts, arms and calves.</p>`,
+    refs: [],
+  },
+  {
+    programs: ['kettlebell'],
+    title: 'Can light bells build muscle?',
+    body: `<p>No study has measured muscle growth from kettlebell training in young adults. The only growth data come from older adults, where kettlebell programs increased muscle mass. A 2019 review of kettlebell research found mostly small effects and noted that typical kettlebell loads may be too light to drive much growth on their own.</p>
+<p>The stronger evidence is about light loads in general. When sets went to or near failure, loads of 30–50% of a lifter's max built as much muscle as heavy loads, while very light loads (about 20%) fell short. Heavy loads still win for maximal strength.</p>
+<p>So the plan makes your bells count. Builder days take sets to 0–1 reps in reserve with high reps. Single-leg and single-arm moves, like split squats, one-arm rows and single-leg RDLs, put a whole bell on each limb. Once reps and sets are maxed, slow lowering adds time under tension.</p>`,
+    refs: ['chen2018', 'meigh2019', 'schoenfeld2017load', 'morton2016', 'lasevicius2018', 'robinson2024'],
+  },
+  {
+    programs: ['kettlebell'],
+    title: 'What kettlebell studies do show',
+    body: `<ul>
+<li>Six weeks of swing training raised half-squat max by about 10% and jump height by about 20%, matching jump-squat training.</li>
+<li>Kettlebell and weightlifting training both improved strength and power, though weightlifting built more squat strength.</li>
+<li>Ten weeks of kettlebell training improved bench press strength.</li>
+<li>Four weeks of kettlebell snatch intervals raised aerobic fitness (VO<sub>2</sub>max) by about 6%.</li>
+<li>Eight weeks of kettlebell training reduced neck, shoulder and low-back pain.</li>
+</ul>
+<p>These studies are short and small, so treat the results as promising rather than proven.</p>`,
+    refs: ['lake2012', 'otto2012', 'manocchia2013', 'falatic2015', 'jay2011'],
+  },
+  {
+    programs: ['kettlebell'],
+    title: 'Moving up with fixed bells',
+    body: `<p>You can't add 5&nbsp;lb to a kettlebell, so Forge progresses in steps:</p>
+<ol>
+<li>Add reps with the same bell until every set reaches the top of the range.</li>
+<li>Move to the next bell you own: the 50 for one-bell moves. If that jump is too big, Forge builds extra sets first and tries again later.</li>
+<li>With no heavier bell, add a set, up to two extra. More weekly sets led to more growth in research.</li>
+<li>Then take 3 seconds to lower every rep.</li>
+</ol>
+<p>Swings and get-ups follow Pavel's method instead: two more sets with the heavier bell each time you finish all ten, until every set uses it. Adding reps and adding load produced similar growth in trained lifters, so both paths work.</p>`,
+    refs: ['plotkin2022', 'schoenfeld2017vol'],
+  },
+  {
+    programs: ['kettlebell'],
+    title: 'Circuits and rest',
+    body: `<p>Circuits rotate through every move with 20–45 seconds between moves and 1–1½ minutes after each round, so each muscle still gets several minutes between its own sets. Resting longer than about a minute between sets helped growth in research, and alternating moves gets the same work done in about a third less time with similar long-term results.</p>
+<p>Circuits feel harder per minute, though. When you're beat up, tap <strong>Do one at a time</strong> to switch to straight sets.</p>`,
+    refs: ['singer2024', 'zhang2025', 'weakley2017'],
+  },
+  {
     title: 'How many sets: about 10–20 per muscle each week',
     body: `<p>More weekly sets led to more growth in a graded dose-response, with 10 or more sets per muscle tending to give the largest gains. A large recent meta-regression confirmed the pattern with diminishing returns as volume climbs, and found counting indirect work as half a set fit the data best.</p>
 <p>This plan gives roughly 12–20 sets per week to each major muscle. The Progress tab counts your actual weekly sets the same way: 1 set for the main muscle, ½ for helpers.</p>`,
     refs: ['schoenfeld2017vol', 'pelland2025'],
   },
   {
+    programs: ['ppl', 'arnold'],
     title: 'Reps and load',
     body: `<p>When sets are taken hard, light and heavy loads build similar muscle, but heavy loads build more strength. So A days open with heavier compound lifts in the 5–10 rep range, and B days use moderate loads for 8–20 reps. You get both stimuli each week.</p>`,
     refs: ['schoenfeld2017load'],
@@ -202,12 +343,14 @@ export const SCIENCE = [
     refs: ['refalo2023', 'robinson2024', 'zourdos2016', 'helms2016'],
   },
   {
+    programs: ['ppl', 'arnold'],
     title: 'Rest between sets',
     body: `<p>Three-minute rests produced more strength and muscle growth than one-minute rests in trained men. A 2024 meta-analysis found a small benefit to resting longer than 60 seconds, with little extra past about 90.</p>
 <p>The rest timer starts automatically when you log a set: 2–3 minutes for heavy compounds, 60–90 seconds for isolation work.</p>`,
     refs: ['schoenfeld2016rest', 'singer2024'],
   },
   {
+    programs: ['ppl', 'arnold'],
     title: 'Exercise choice: train muscles stretched',
     body: `<p>Several training studies found more growth when a muscle is loaded at long lengths:</p>
 <ul>
@@ -223,6 +366,7 @@ export const SCIENCE = [
     refs: ['maeo2021', 'maeo2023', 'kassiano2023', 'pedrosa2022', 'kubo2019', 'zabaleta2021', 'chaves2020'],
   },
   {
+    programs: ['ppl', 'arnold'],
     title: 'Progression: double progression',
     body: `<p>Adding reps and adding load produced similar growth in trained lifters. Forge uses both:</p>
 <ul>
@@ -245,6 +389,14 @@ export const SCIENCE = [
     refs: ['morton2018'],
   },
   {
+    programs: ['kettlebell'],
+    title: 'Built for your bells',
+    body: `<p>Everything uses your two 36&nbsp;lb bells, the 50&nbsp;lb bell and the floor; split squats also need a couch or chair. Swaps only offer other kettlebell or bodyweight moves. If you buy another bell, add it under <strong>Profile → Your kettlebells</strong> and Forge starts using it.</p>
+<p>Hips, core and shoulders work in almost every kettlebell move, so their weekly set counts run above 20. Swings and get-ups count as half sets, because they're practiced well short of failure.</p>`,
+    refs: [],
+  },
+  {
+    programs: ['ppl', 'arnold'],
     title: 'Built for a full gym',
     body: `<p>The plan assumes a full-service strength floor: barbells and racks, dumbbells, a Smith machine, cable stations and common plate-loaded and selectorized machines. Every gym's lineup is a little different, so every exercise can be swapped. If something is missing or taken, tap <strong>Swap</strong> during your workout and pick an option that trains the same muscles.</p>`,
     refs: [],
@@ -252,6 +404,15 @@ export const SCIENCE = [
 ];
 
 export const REFS = {
+  lake2012: 'Lake JP, Lauder MA. Kettlebell swing training improves maximal and explosive strength. J Strength Cond Res. 2012;26(8):2228–33.',
+  otto2012: 'Otto WH 3rd, Coburn JW, Brown LE, Spiering BA. Effects of weightlifting vs. kettlebell training on vertical jump, strength, and body composition. J Strength Cond Res. 2012;26(5):1199–202.',
+  manocchia2013: 'Manocchia P, Spierer DK, Lufkin AK, et al. Transference of kettlebell training to strength, power, and endurance. J Strength Cond Res. 2013;27(2):477–84.',
+  falatic2015: 'Falatic JA, Plato PA, Holder C, et al. Effects of kettlebell training on aerobic capacity. J Strength Cond Res. 2015;29(7):1943–7.',
+  jay2011: 'Jay K, Frisch D, Hansen K, et al. Kettlebell training for musculoskeletal and cardiovascular health: a randomized controlled trial. Scand J Work Environ Health. 2011;37(3):196–203.',
+  meigh2019: 'Meigh NJ, Keogh JWL, Schram B, Hing WA. Kettlebell training in clinical practice: a scoping review. BMC Sports Sci Med Rehabil. 2019;11:19.',
+  chen2018: 'Chen HT, Wu HJ, Chen YJ, et al. Effects of 8-week kettlebell training on body composition, muscle strength, pulmonary function, and chronic low-grade inflammation in elderly women with sarcopenia. Exp Gerontol. 2018;112:112–8.',
+  morton2016: 'Morton RW, Oikawa SY, Wavell CG, et al. Neither load nor systemic hormones determine resistance training-mediated hypertrophy or strength gains in resistance-trained young men. J Appl Physiol. 2016;121(1):129–38.',
+  lasevicius2018: 'Lasevicius T, Ugrinowitsch C, Schoenfeld BJ, et al. Effects of different intensities of resistance training with equated volume load on muscle strength and hypertrophy. Eur J Sport Sci. 2018;18(6):772–80.',
   ramoscampo2024: 'Ramos-Campo DJ, Benito-Peinado PJ, Andreu-Caravaca L, et al. Efficacy of split versus full-body resistance training on strength and muscle growth: a systematic review with meta-analysis. J Strength Cond Res. 2024;38(7):1330–40.',
   paz2017: 'Paz GA, Robbins DW, de Oliveira CG, Bottaro M, Miranda H. Volume load and neuromuscular fatigue during an acute bout of agonist-antagonist paired-set vs. traditional-set training. J Strength Cond Res. 2017;31(10):2777–84.',
   weakley2017: 'Weakley JJS, Till K, Read DB, et al. The effects of traditional, superset, and tri-set resistance training structures on perceived intensity and physiological responses. Eur J Appl Physiol. 2017;117(9):1877–89.',

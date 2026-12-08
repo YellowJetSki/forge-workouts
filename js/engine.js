@@ -189,10 +189,14 @@ export function fmtNum(n) {
 
 export function fmtLoad(ex, w) {
   const u = state.settings.unit;
+  if (ex.kb === 'double') return `2 × ${fmtNum(w)} ${u}`;
   if (ex.load === 'bodyweight') return w ? `+${fmtNum(w)} ${u}` : 'bodyweight';
   if (ex.load === 'assisted') return `${fmtNum(w || 0)} ${u} assist`;
   return `${fmtNum(w)} ${u}`;
 }
+
+// "8–12", or just "10" when the range is a single number.
+export const repRange = (t) => (t.min === t.max ? `${t.min}` : `${t.min}–${t.max}`);
 
 // Short "135×8" style text for a logged set.
 export function setTxt(ex, s) {
@@ -209,7 +213,7 @@ export function historyFor(exId, { includeDeload = false } = {}) {
     for (const it of s.items) {
       if (it.ex !== exId) continue;
       const sets = it.sets.filter((x) => x.r > 0);
-      if (sets.length) out.push({ date: s.start, sets, sessionId: s.id, deload: !!s.deload });
+      if (sets.length) out.push({ date: s.start, sets, sessionId: s.id, deload: !!s.deload, target: it.target });
     }
   }
   return out.sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -243,6 +247,8 @@ export function recommend(exId, target, { deload = false } = {}) {
   const fill = (r) => Array(n).fill(r);
   const f = (w) => fmtLoad(ex, w);
   const hist = historyFor(exId);
+
+  if (ex.kb && kbOptions(ex).length) return recommendKB(ex, target, hist, deload);
 
   if (!hist.length) {
     return {
@@ -331,6 +337,123 @@ export function recommend(exId, target, { deload = false } = {}) {
   };
 }
 
+// ---------------------------------------------------------------- kettlebells
+// Bells you can use for a move: any bell you own for one-bell moves, matched
+// pairs for two-bell moves.
+export function kbOptions(ex) {
+  const bells = (state.settings.kbs || []).filter((w) => w > 0);
+  const counts = {};
+  bells.forEach((w) => { counts[w] = (counts[w] || 0) + 1; });
+  return Object.keys(counts).map(Number)
+    .filter((w) => (ex.kb === 'double' ? counts[w] >= 2 : true))
+    .sort((a, b) => a - b);
+}
+
+// Fixed bells can't go up 5 lb at a time, so progress in this order:
+// reps → the next bell you own → an extra set (up to 2) → slower lowering.
+function recommendKB(ex, target, hist, deload) {
+  const opts = kbOptions(ex);
+  const { min, max } = target;
+  const n = target.sets;
+  const f = (w) => (ex.kb === 'double' ? `${fmtNum(w)} ${state.settings.unit} bells` : `${fmtNum(w)} ${state.settings.unit} bell`);
+  const make = (kind, w, reps, msg, extraSets = 0) => ({ kind, w, reps: Array(n + extraSets).fill(reps), msg, extraSets });
+
+  if (!hist.length) {
+    const start = ex.kbStart === 'heavy' ? opts[opts.length - 1] : opts[0];
+    return make('new', start, Math.ceil((min + max) / 2),
+      `First time: start with the ${f(start)} and do ${min === max ? min : `${min}–${max}`} clean reps, stopping ${target.rir} short of failure.`);
+  }
+  const last = hist[hist.length - 1];
+  const sets = last.sets;
+  const topW = Math.max(...sets.map((s) => s.w || 0));
+  const atTop = sets.filter((s) => (s.w || 0) === topW);
+  const best = Math.max(...atTop.map((s) => s.r));
+  const planned = last.target ? last.target.sets : n;
+  const extra = Math.min(2, Math.max(0, sets.length - planned));
+
+  if (deload) {
+    return make('deload', topW, min, `Deload week: the ${f(topW)}, fewer sets, stop 3–4 reps short of failure.`);
+  }
+
+  // Simple & Sinister style: move a couple of rounds at a time to the heavier bell.
+  if (ex.kbMix) {
+    const base = Math.min(...sets.map((s) => s.w || 0));
+    const heavy = topW > base ? topW : opts.find((w) => w > base);
+    const heavyCount = topW > base ? sets.filter((s) => (s.w || 0) === topW).length : 0;
+    const allDone = sets.length >= n && sets.every((s) => s.r >= max);
+    const mixed = (count, w2, w1) => Array.from({ length: n }, (_, k) => (k < count ? w2 : w1));
+    // Own a mix for two sessions in a row before moving more rounds to the heavier bell.
+    const prev = hist[hist.length - 2];
+    const prevHeavy = prev ? prev.sets.filter((s) => (s.w || 0) === topW && topW > base).length : -1;
+    const ownedTwice = prev && prev.sets.length >= n && prev.sets.every((s) => s.r >= max)
+      && Math.min(...prev.sets.map((s) => s.w || 0)) === base && prevHeavy === heavyCount;
+    if (allDone && heavy && !ownedTwice) {
+      return {
+        kind: 'same', w: topW, ws: mixed(heavyCount, topW, base), reps: Array(n).fill(max), extraSets: 0,
+        msg: `Clean session. Repeat this ${heavyCount ? 'mix' : 'bell'} once more, then Forge moves two more rounds to the ${f(heavy)}.`,
+      };
+    }
+    if (allDone && heavy) {
+      const count = heavyCount + 2;
+      if (count >= n) {
+        return make('up', heavy, max, `Every round with the ${f(heavy)} now. Own it like you owned the lighter one.`);
+      }
+      return {
+        kind: 'mix', w: heavy, ws: mixed(count, heavy, base), reps: Array(n).fill(max), extraSets: 0,
+        msg: `Pavel's way up: do the first ${count} rounds with the ${f(heavy)} and the rest with the ${f(base)}.`,
+      };
+    }
+    if (allDone) {
+      return make('density', topW, max,
+        `Every round with your heaviest bell. Next goal is Pavel's timed standard: swings in 5 minutes and one get-up a minute. Rest a little less between rounds.`);
+    }
+    return {
+      kind: 'same', w: topW, ws: mixed(heavyCount, topW, base), reps: Array(n).fill(max), extraSets: 0,
+      msg: heavyCount
+        ? `Same mix as last time: ${heavyCount} rounds with the ${f(topW)}, then the ${f(base)}. Finish every round.`
+        : `Same bell as last time. Finish every round with crisp reps.`,
+    };
+  }
+
+  if (sets.every((s) => (s.w || 0) === topW && s.r >= max)) {
+    const heavier = opts.find((w) => w > topW);
+    // If the heavier bell was too big a jump recently, build sets first, then retry.
+    const failedUp = heavier && hist.slice(-4).some((h) => {
+      const at = h.sets.filter((s) => s.w === heavier);
+      return at.length && Math.max(...at.map((s) => s.r)) < min - 2;
+    });
+    if (heavier && !(failedUp && extra < 2)) {
+      return make('up', heavier, min,
+        `You own the ${f(topW)} for ${max}+ reps. Step up to the ${f(heavier)}: expect fewer reps and build back up. Finish with the lighter bell if you need to.`);
+    }
+    if (extra < 2) {
+      return make('sets', topW, max,
+        `Top of the range with your heaviest ${ex.kb === 'double' ? 'pair' : 'bell'}. Today adds a set (${n + extra + 1} total); more hard sets means more growth.`, extra + 1);
+    }
+    return make('tempo', topW, max,
+      `Reps and sets maxed with the ${f(topW)}. Keep both and take 3 seconds to lower every rep, or swap to a harder variation.`, 2);
+  }
+
+  if (best < min - 2) {
+    const lighter = [...opts].reverse().find((w) => w < topW);
+    if (lighter) {
+      return make('down', lighter, Math.min(max, min + 2),
+        `The ${f(topW)} only got ${best} reps. Go back to the ${f(lighter)} for now and push the reps higher first.`, extra);
+    }
+  }
+
+  const reps = Array.from({ length: n + extra }, (_, i) => {
+    const base = (atTop[i] || atTop[atTop.length - 1]).r;
+    return Math.min(max, Math.max(min, base + 1));
+  });
+  const msg = best < min
+    ? `Below the ${min}–${max} range with the ${f(topW)}. Stick with it and add a rep or two each time.`
+    : new Set(reps).size === 1
+      ? `Same bell, beat last time by a rep: aim for ${reps[0]} on every set.`
+      : `Same bell, beat last time by a rep: aim for ${reps.join(', ')}.`;
+  return { kind: 'same', w: topW, reps, msg, extraSets: extra };
+}
+
 // Warm-up ramp for the heavy opener.
 export function warmups(ex, w) {
   if (!w || ex.load !== 'weight') return [];
@@ -368,15 +491,15 @@ export function platesPerSide(total) {
 }
 
 const WARMUP_GROUPS = new Set(['press_flat', 'press_incline', 'press_vertical', 'squat', 'hinge', 'row', 'vertical_pull', 'glute']);
-export const wantsWarmup = (ex, idx) => idx <= 1 && WARMUP_GROUPS.has(ex.group) && ex.load === 'weight';
+export const wantsWarmup = (ex, idx) => idx <= 1 && WARMUP_GROUPS.has(ex.group) && ex.load === 'weight' && !ex.kb;
 
 // ---------------------------------------------------------------- sessions
 export function makeItem(exId, target, slot, deload) {
+  const rec = recommend(exId, target, { deload });
   return {
-    ex: exId, slot, target,
-    rec: recommend(exId, target, { deload }),
+    ex: exId, slot, target, rec,
     swapped: false,
-    sets: Array.from({ length: target.sets }, () => ({ w: null, r: null, done: false })),
+    sets: Array.from({ length: target.sets + (rec.extraSets || 0) }, () => ({ w: null, r: null, done: false })),
   };
 }
 
@@ -395,6 +518,7 @@ export function startSession(dayId) {
   });
   state.active = {
     id: uid(), dayId, start: new Date().toISOString(), deload, items,
+    circuits: day.circuits || null,
     restEnd: null, restTotal: 0, open: 0,
   };
   save();
@@ -446,7 +570,8 @@ export function sessionVolume(items) {
   for (const it of items) {
     const ex = EX[it.ex];
     if (ex.load === 'assisted') continue;
-    for (const s of it.sets) if (s.done !== false) v += (s.w || 0) * (s.r || 0);
+    const bells = ex.kb === 'double' ? 2 : 1;
+    for (const s of it.sets) if (s.done !== false) v += (s.w || 0) * (s.r || 0) * bells;
   }
   return Math.round(v);
 }
@@ -648,9 +773,10 @@ export function checkAchievements() {
 // ---------------------------------------------------------------- analytics
 export function muscleSets(date = new Date(), includeActive = true) {
   const out = Object.fromEntries(TRACKED_MUSCLES.map((m) => [m, 0]));
-  const add = (exId, n) => {
+  const add = (exId, sets) => {
     const ex = EX[exId];
-    if (!ex || !n) return;
+    if (!ex || !sets) return;
+    const n = sets * (ex.hardness ?? 1);
     for (const m of ex.primary) if (m in out) out[m] += n;
     for (const m of ex.secondary) if (m in out) out[m] += n / 2;
   };
@@ -667,8 +793,9 @@ export function plannedMuscleSets() {
   for (const d of programDays()) {
     for (const sl of d.slots) {
       const ex = EX[sl.ex];
-      for (const m of ex.primary) if (m in out) out[m] += sl.sets;
-      for (const m of ex.secondary) if (m in out) out[m] += sl.sets / 2;
+      const n = sl.sets * (ex.hardness ?? 1);
+      for (const m of ex.primary) if (m in out) out[m] += n;
+      for (const m of ex.secondary) if (m in out) out[m] += n / 2;
     }
   }
   return out;

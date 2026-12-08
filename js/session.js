@@ -1,6 +1,6 @@
 // The live workout screen: logging sets, recommendations, swaps, rest timer.
 import { state, save, saveSoon } from './store.js';
-import { EX, EXERCISES, GROUPS, EQUIP, MUSCLES, alternativesFor } from './exercises.js';
+import { EX, EXERCISES, GROUPS, EQUIP, MUSCLES, alternativesFor, equipLabel } from './exercises.js';
 import { DAY, PAIR_REST } from './program.js';
 import * as E from './engine.js';
 import {
@@ -29,12 +29,26 @@ export function muscleLine(ex) {
   return ex.primary.map((m) => MUSCLES[m]).join(', ');
 }
 
-// Index of the exercise this one alternates with, or -1.
-function partnerOf(s, i) {
+// Exercises sharing a group letter are done in rotation: a pair alternates set for
+// set, a circuit cycles through every move each round.
+const groupMembers = (s, letter) => s.items.map((_, j) => j).filter((j) => letter && s.items[j].pair === letter);
+function activeGroup(s, i) {
   const it = s.items[i];
-  if (!it || !it.pair || it.pairOff) return -1;
-  return s.items.findIndex((o, j) => j !== i && o.pair === it.pair && !o.pairOff);
+  if (!it || !it.pair || it.pairOff) return [];
+  const g = groupMembers(s, it.pair).filter((j) => !s.items[j].pairOff);
+  return g.length >= 2 ? g : [];
 }
+// The next move in this one's group that still has sets left.
+function nextStation(s, i) {
+  const g = activeGroup(s, i);
+  const k = g.indexOf(i);
+  for (let step = 1; step < g.length; step++) {
+    const j = g[(k + step) % g.length];
+    if (s.items[j].sets.some((x) => !x.done)) return { idx: j, wrapped: k + step >= g.length };
+  }
+  return { idx: -1, wrapped: false };
+}
+const groupConf = (s, letter) => (s.circuits && s.circuits[letter]) || { station: PAIR_REST, round: PAIR_REST };
 
 const totals = (s = A()) => {
   let total = 0;
@@ -46,13 +60,17 @@ const totals = (s = A()) => {
 function weightHeader(ex) {
   if (ex.load === 'bodyweight') return `+${u()}`;
   if (ex.load === 'assisted') return `Assist`;
+  if (ex.kb === 'double') return `${u()} each`;
   return u();
 }
 
 function placeholders(it, j) {
   let w = it.rec.w;
-  for (let k = j - 1; k >= 0; k--) {
-    if (it.sets[k].w != null) { w = it.sets[k].w; break; }
+  if (it.rec.ws) w = it.rec.ws[j] ?? it.rec.w; // planned mix of bells
+  else {
+    for (let k = j - 1; k >= 0; k--) {
+      if (it.sets[k].w != null) { w = it.sets[k].w; break; }
+    }
   }
   const ex = EX[it.ex];
   if (w == null && ex.load !== 'weight') w = 0;
@@ -62,13 +80,14 @@ function placeholders(it, j) {
 
 const REC_TAG = {
   new: 'Find your weight', up: 'Weight up', same: 'Add a rep', down: 'Go lighter',
-  stall: 'Reset', deload: 'Deload',
+  stall: 'Reset', deload: 'Deload', sets: 'Add a set', tempo: 'Slow it down',
+  mix: 'Heavier rounds', density: 'Beat the clock',
 };
 
 function recLoad(ex, w) {
   if (ex.load === 'bodyweight' && !w) return '<span class="rec-word">Bodyweight</span>';
   const pre = ex.load === 'bodyweight' ? '+' : '';
-  const suf = ex.load === 'assisted' ? `${u()} assist` : u();
+  const suf = ex.load === 'assisted' ? `${u()} assist` : ex.kb === 'double' ? `${u()} each` : u();
   return `<span class="rec-big">${pre}${E.fmtNum(w)}</span><span class="rec-unit">${suf}</span>`;
 }
 
@@ -76,9 +95,12 @@ function recBlock(it) {
   const ex = EX[it.ex];
   const r = it.rec;
   const reps = [...new Set(r.reps)].length === 1 ? `${r.reps[0]}` : r.reps.join(', ');
+  const heavyRounds = r.ws ? r.ws.filter((w) => w === r.w).length : 0;
   const target = r.w == null
-    ? `<span class="rec-big">${it.target.min}–${it.target.max}</span><span class="rec-unit">reps</span>`
-    : `${recLoad(ex, r.w)}<span class="rec-x">×</span><span class="rec-big">${reps}</span>`;
+    ? `<span class="rec-big">${E.repRange(it.target)}</span><span class="rec-unit">reps</span>`
+    : r.ws && heavyRounds < r.ws.length
+      ? `${recLoad(ex, r.w)}<span class="rec-unit">for ${heavyRounds} of ${r.ws.length} rounds</span>`
+      : `${recLoad(ex, r.w)}<span class="rec-x">×</span><span class="rec-big">${reps}</span>`;
   return `<div class="rec rec-${r.kind}">
     <div class="rec-top"><span class="rec-tag">${REC_TAG[r.kind] || 'Target'}</span><span class="rec-target">${target}</span></div>
     <p class="rec-msg">${esc(r.msg)}</p>
@@ -122,21 +144,32 @@ export function itemCard(it, i) {
   const t = it.target;
   const prev = E.lastSets(it.ex);
   const summary = it.sets.map((x) => (x.done ? `<span class="chip on${x.pr ? ' gold' : ''}">${E.setTxt(ex, x)}</span>` : '<span class="chip">–</span>')).join('');
-  const p = partnerOf(s, i);
-  const mateIdx = it.pair ? s.items.findIndex((o, j) => j !== i && o.pair === it.pair) : -1;
-  const mate = mateIdx >= 0 ? EX[s.items[mateIdx].ex] : null;
-  const restTxt = p >= 0 ? `${PAIR_REST} s between paired sets` : `rest ${fmtRest(t.rest)}`;
-  const pairLine = !mate ? '' : p >= 0
-    ? `<div class="pair-line">${icon('swap', 18)}<span>Alternate set-for-set with <strong>${esc(mate.name)}</strong></span><button class="link-btn" type="button" data-action="togglePair" data-item="${i}">Do straight sets</button></div>`
-    : `<div class="pair-line off"><span>Straight sets</span><button class="link-btn" type="button" data-action="togglePair" data-item="${i}">Alternate with ${esc(mate.name)}</button></div>`;
-  return `<section class="ex-card${open ? ' open' : ''}${complete ? ' complete' : ''}${p >= 0 ? ' paired' : ''}" id="item-${i}">
+  const members = groupMembers(s, it.pair);
+  const mates = members.filter((j) => j !== i).map((j) => EX[s.items[j].ex].name);
+  const grouped = activeGroup(s, i).length > 0;
+  const circuit = members.length >= 3;
+  const conf = groupConf(s, it.pair);
+  const restTxt = !grouped ? `rest ${fmtRest(t.rest)}`
+    : circuit ? `${conf.station} s between moves, ${fmtRest(conf.round)} after each round`
+      : `${conf.station} s between paired sets`;
+  let pairLine = '';
+  if (mates.length && circuit) {
+    pairLine = grouped
+      ? `<div class="pair-line">${icon('swap', 18)}<span>Circuit: move ${members.indexOf(i) + 1} of ${members.length}. Next up: <strong>${esc(EX[s.items[members[(members.indexOf(i) + 1) % members.length]].ex].name)}</strong></span><button class="link-btn" type="button" data-action="togglePair" data-item="${i}">Do one at a time</button></div>`
+      : `<div class="pair-line off"><span>One exercise at a time</span><button class="link-btn" type="button" data-action="togglePair" data-item="${i}">Back to the circuit</button></div>`;
+  } else if (mates.length) {
+    pairLine = grouped
+      ? `<div class="pair-line">${icon('swap', 18)}<span>Alternate set-for-set with <strong>${esc(mates[0])}</strong></span><button class="link-btn" type="button" data-action="togglePair" data-item="${i}">Do straight sets</button></div>`
+      : `<div class="pair-line off"><span>Straight sets</span><button class="link-btn" type="button" data-action="togglePair" data-item="${i}">Alternate with ${esc(mates[0])}</button></div>`;
+  }
+  return `<section class="ex-card${open ? ' open' : ''}${complete ? ' complete' : ''}${grouped ? ' paired' : ''}" id="item-${i}">
     <div class="ex-head">
       <button class="ex-toggle" type="button" data-action="toggleItem" data-item="${i}" aria-expanded="${open}">
         <span class="ex-num">${complete ? icon('check', 18) : i + 1}</span>
         <span class="ex-titles">
           <span class="ex-name">${esc(ex.name)}${it.swapped ? ' <span class="tag">Swapped</span>' : ''}</span>
           <span class="ex-meta">${open
-            ? `${t.sets} × ${t.min}–${t.max} reps, ${t.rir} in reserve, ${restTxt}`
+            ? `${t.sets} × ${E.repRange(t)} reps, ${t.rir} in reserve, ${restTxt}`
             : `${doneN}/${it.sets.length} sets`}</span>
         </span>
       </button>
@@ -284,12 +317,16 @@ actions.checkSet = (el) => {
 
   const { total, done } = totals(s);
   const itemDone = it.sets.every((x) => x.done);
-  const p = partnerOf(s, i);
-  const toPartner = p >= 0 && s.items[p].sets.some((x) => !x.done);
-  if (done < total) startRest(toPartner ? PAIR_REST : it.target.rest);
+  const nx = nextStation(s, i);
+  const p = nx.idx;
+  const toPartner = p >= 0;
+  if (done < total) {
+    const conf = groupConf(s, it.pair);
+    startRest(toPartner ? (nx.wrapped ? conf.round : conf.station) : it.target.rest);
+  }
 
   if (toPartner) {
-    // Paired sets: hop to the partner exercise for its next set.
+    // Pairs and circuits: hop to the next move that still has sets left.
     s.open = p;
     save();
     refreshCard(i);
@@ -394,7 +431,7 @@ actions.toggleItem = (el) => {
 function optionList(list, i) {
   return `<ul class="opt-list">${list.map((e) => `<li><button class="opt" type="button" data-action="doSwap" data-item="${i}" data-ex="${e.id}">
       <span class="opt-name">${esc(e.name)}</span>
-      <span class="opt-meta">${EQUIP[e.equip]}, ${esc(muscleLine(e))}</span>
+      <span class="opt-meta">${equipLabel(e)}, ${esc(muscleLine(e))}</span>
     </button></li>`).join('')}</ul>`;
 }
 
@@ -452,11 +489,11 @@ export function exerciseInfoHTML(ex, { why = '', target = null } = {}) {
   return `
     <h2 class="sheet-title">${esc(ex.name)}</h2>
     <div class="chips wrap">
-      <span class="chip solid">${EQUIP[ex.equip]}</span>
+      <span class="chip solid">${equipLabel(ex)}</span>
       ${ex.primary.map((m) => `<span class="chip solid">${MUSCLES[m]}</span>`).join('')}
       ${ex.secondary.map((m) => `<span class="chip">${MUSCLES[m]}</span>`).join('')}
     </div>
-    ${target ? `<p class="sheet-text">${target.sets} sets of ${target.min}–${target.max} reps, ${target.rir} reps in reserve, rest ${fmtRest(target.rest)}.</p>` : ''}
+    ${target ? `<p class="sheet-text">${target.sets} sets of ${E.repRange(target)} reps, ${target.rir} reps in reserve, rest ${fmtRest(target.rest)}.</p>` : ''}
     <h3 class="sheet-h3">How to do it</h3>
     <ul class="cue-list">${ex.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
     ${why ? `<h3 class="sheet-h3">Why it's in your plan</h3><p class="sheet-text">${esc(why)}</p>` : ''}
@@ -503,7 +540,7 @@ function addList(q = '') {
     || GROUPS[e.group].toLowerCase().includes(query)));
   if (!list.length) return '<p class="muted small">No matches. Try a muscle, like "chest".</p>';
   return `<ul class="opt-list">${list.slice(0, 60).map((e) => `<li><button class="opt" type="button" data-action="addPick" data-ex="${e.id}">
-    <span class="opt-name">${esc(e.name)}</span><span class="opt-meta">${EQUIP[e.equip]}, ${esc(muscleLine(e))}</span></button></li>`).join('')}</ul>`;
+    <span class="opt-name">${esc(e.name)}</span><span class="opt-meta">${equipLabel(e)}, ${esc(muscleLine(e))}</span></button></li>`).join('')}</ul>`;
 }
 
 actions.addExercise = () => {

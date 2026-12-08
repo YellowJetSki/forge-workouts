@@ -2,8 +2,8 @@
 import {
   state, save, saveSoon, dayKey, parseDayKey, convertUnits, resetAll, exportJSON, importJSON, requestPersistence,
 } from './store.js';
-import { EX, MUSCLES, TRACKED_MUSCLES, EQUIP, alternativesFor } from './exercises.js';
-import { DAY, SCIENCE, REFS, BLOCK_WEEKS, PROGRAMS, PROGRAM_LIST } from './program.js';
+import { EX, MUSCLES, TRACKED_MUSCLES, EQUIP, alternativesFor, equipLabel } from './exercises.js';
+import { DAY, SCIENCE, REFS, BLOCK_WEEKS, PROGRAMS, PROGRAM_LIST, PAIR_REST } from './program.js';
 import * as E from './engine.js';
 import {
   esc, icon, toast, openSheet, closeSheet, updateSheet, confirmSheet, confetti, beep, lineChart, barChart,
@@ -14,7 +14,7 @@ import {
   renderSession, sessionTick, summaryView, levelBar, renderDock, exerciseInfoHTML, fmtRest, muscleLine, lastFinish,
 } from './session.js';
 
-const VERSION = '1.1.1';
+const VERSION = '1.2.0';
 const u = () => state.settings.unit;
 const WEEKDAYS = Array.from({ length: 7 }, (_, d) => new Date(2024, 0, 7 + d)); // Sun..Sat
 const weekdayName = (dow, style = 'long') => WEEKDAYS[dow].toLocaleDateString(undefined, { weekday: style });
@@ -125,7 +125,7 @@ function heroBlock(now) {
     <p class="hero-kicker">Today, ${d.focus.toLowerCase()} focus</p>
     <h2 class="hero-title${titleCls(d)}">${esc(d.name)}</h2>
     <p class="hero-sub">${esc(d.muscles)}</p>
-    <ol class="hero-list">${d.slots.map((sl) => `<li><span>${esc(EX[sl.ex].name)}</span><span>${setsFor(sl, deload)} × ${sl.min}–${sl.max}</span></li>`).join('')}</ol>
+    <ol class="hero-list">${d.slots.map((sl) => `<li><span>${esc(EX[sl.ex].name)}</span><span>${setsFor(sl, deload)} × ${E.repRange(sl)}</span></li>`).join('')}</ol>
     <button class="btn hero-btn" type="button" data-action="startDay" data-day="${d.id}">${icon('play', 18)} Start workout</button>
   </section>`;
 }
@@ -204,7 +204,7 @@ actions.dayPreview = (el) => {
       const ex = EX[sl.ex];
       const target = { sets: deload ? Math.max(1, Math.ceil(sl.sets / 2)) : sl.sets, min: sl.min, max: sl.max, rir: sl.rir, rest: sl.rest };
       const rec = E.recommend(sl.ex, target, { deload });
-      return `<li><span class="pv-name">${esc(ex.name)}</span><span class="pv-meta">${target.sets} × ${sl.min}–${sl.max}${rec.w != null ? `, ${esc(E.fmtLoad(ex, rec.w))}` : ''}</span></li>`;
+      return `<li><span class="pv-name">${esc(ex.name)}</span><span class="pv-meta">${target.sets} × ${E.repRange(sl)}${rec.w != null ? `, ${esc(E.fmtLoad(ex, rec.w))}` : ''}</span></li>`;
     }).join('')}</ol>
     <button class="btn primary wide big" type="button" data-action="startDay" data-day="${d.id}">${icon('play', 18)} Start ${esc(d.name)}</button>
   `);
@@ -284,17 +284,26 @@ function planView() {
       <label class="inline-field"><span>Rest day</span><select class="field" data-change="setRestDay">${WEEKDAYS.map((_, dow) => `<option value="${dow}"${dow === s.restDay ? ' selected' : ''}>${weekdayName(dow)}</option>`).join('')}</select></label>
     </section>
     ${E.programDays().map((d) => {
-      const partner = (sl, i) => d.slots.find((o, j) => j !== i && sl.pair && o.pair === sl.pair);
+      const members = (letter) => d.slots.map((_, j) => j).filter((j) => letter && d.slots[j].pair === letter);
       return `<section class="plan-day c-${d.color}">
         <header class="plan-day-head">
           <span class="plate-dot c-${d.color}">${plateLetter(d)}</span>
           <div><h2>${esc(d.name)}</h2><p>${esc(d.muscles)}, ${d.focus.toLowerCase()} focus</p></div>
         </header>
         <ol class="slot-list">${d.slots.map((sl, i) => {
-          const mate = partner(sl, i);
-          return `<li${mate ? ' class="paired"' : ''}><button class="slot" type="button" data-action="slotInfo" data-day="${d.id}" data-idx="${i}">
+          const g = members(sl.pair);
+          const circuit = g.length >= 3;
+          const mate = g.length === 2 ? d.slots[g.find((j) => j !== i)] : null;
+          const conf = (d.circuits && d.circuits[sl.pair]) || { station: PAIR_REST, round: PAIR_REST };
+          const head = circuit && g[0] === i
+            ? `<li class="circuit-head">Circuit ${sl.pair.toUpperCase()}: ${sl.sets} rounds, ${conf.station} s between moves, ${fmtRest(conf.round)} between rounds</li>`
+            : '';
+          const meta = circuit
+            ? `${E.repRange(sl)} reps, ${sl.rir} RIR`
+            : `${sl.sets} × ${E.repRange(sl)}, ${sl.rir} RIR, ${mate ? `alternate with ${esc(EX[mate.ex].name)}` : `rest ${fmtRest(sl.rest)}`}`;
+          return `${head}<li${mate || circuit ? ' class="paired"' : ''}><button class="slot" type="button" data-action="slotInfo" data-day="${d.id}" data-idx="${i}">
           <span class="slot-name">${esc(EX[sl.ex].name)}${sl.custom ? ' <span class="tag">Custom</span>' : ''}</span>
-          <span class="slot-meta">${sl.sets} × ${sl.min}–${sl.max}, ${sl.rir} RIR, ${mate ? `alternate with ${esc(EX[mate.ex].name)}` : `rest ${fmtRest(sl.rest)}`}</span>
+          <span class="slot-meta">${meta}</span>
         </button></li>`;
         }).join('')}</ol>
       </section>`;
@@ -302,7 +311,9 @@ function planView() {
     <section class="card">
       <div class="sec-head"><h2>Planned sets per muscle</h2><span class="sec-aside">per week</span></div>
       ${muscleBars(E.plannedMuscleSets())}
-      <p class="fine">Main muscle counts as 1 set, helpers as ½. The shaded band is the 10–20 sets a week that research supports for growth. Abs sit lower on purpose because squats, deadlifts and presses train them too.</p>
+      <p class="fine">Main muscle counts as 1 set, helpers as ½. The shaded band is the 10–20 sets a week that research supports for growth. ${pid === 'kettlebell'
+        ? 'Hips, core and shoulders run high because almost every kettlebell move uses them; swings and get-ups count as half sets.'
+        : 'Abs sit lower on purpose because squats, deadlifts and presses train them too.'}</p>
     </section>
     ${E.hasOverrides() ? `<button class="btn ghost wide" type="button" data-action="resetPlan">Restore the original plan</button>` : ''}
   </div>`;
@@ -314,7 +325,7 @@ function slotSheetHTML(dayId, idx) {
   const ex = EX[sl.ex];
   const { same, related } = alternativesFor(sl.ex, d.slots.map((x) => x.ex));
   const opt = (e) => `<li><button class="opt" type="button" data-action="slotReplace" data-day="${dayId}" data-idx="${idx}" data-ex="${e.id}">
-    <span class="opt-name">${esc(e.name)}</span><span class="opt-meta">${EQUIP[e.equip]}, ${esc(muscleLine(e))}</span></button></li>`;
+    <span class="opt-name">${esc(e.name)}</span><span class="opt-meta">${equipLabel(e)}, ${esc(muscleLine(e))}</span></button></li>`;
   return `${exerciseInfoHTML(ex, { why: sl.ex === sl.base.ex ? sl.why : '', target: sl })}
     <h3 class="sheet-h3">Sets per workout</h3>
     <div class="stepper">
@@ -591,6 +602,7 @@ function profileView() {
       <div class="set-group">
         <label class="set-item"><span class="set-label">Name</span><input class="field compact" value="${esc(s.name)}" placeholder="Optional" data-change="setName" autocomplete="given-name"></label>
         <a class="set-item" href="#/plan"><span class="set-label">Split<small>Change it on the Plan tab</small></span><span class="set-value">${esc(E.program().name)}${icon('chevR', 18)}</span></a>
+        <label class="set-item"><span class="set-label">Your kettlebells<small>Weights in ${u()}, separated by commas</small></span><input class="field compact" inputmode="decimal" value="${esc((s.kbs || []).join(', '))}" placeholder="36, 36, 50" data-change="setKbs" aria-label="Kettlebells you own"></label>
         <div class="set-item"><span class="set-label">Units</span><div class="seg">${['lb', 'kg'].map((x) => `<button type="button" class="${s.unit === x ? 'on' : ''}" data-action="setUnit" data-u="${x}" aria-pressed="${s.unit === x}">${x}</button>`).join('')}</div></div>
         <label class="set-item"><span class="set-label">Rest day</span><select class="field compact" data-change="setRestDay">${WEEKDAYS.map((_, dow) => `<option value="${dow}"${dow === s.restDay ? ' selected' : ''}>${weekdayName(dow)}</option>`).join('')}</select></label>
         <div class="set-item"><span class="set-label">Weekly goal<small>Workouts per week for your streak</small></span>
@@ -618,6 +630,19 @@ function profileView() {
     <p class="fine center">Forge ${VERSION}</p>
   </div>`;
 }
+
+actions.setKbs = (el) => {
+  const bells = String(el.value).split(/[,\s]+/).map((v) => parseFloat(v)).filter((v) => v > 0 && v < 500);
+  if (!bells.length) {
+    toast('Enter at least one bell, like 36, 36, 50');
+    el.value = (state.settings.kbs || []).join(', ');
+    return;
+  }
+  state.settings.kbs = bells.sort((a, b) => a - b);
+  save();
+  el.value = state.settings.kbs.join(', ');
+  toast(`Saved ${bells.length} kettlebell${bells.length === 1 ? '' : 's'}`);
+};
 
 actions.setName = (el) => {
   state.settings.name = el.value.trim().slice(0, 30);
@@ -711,7 +736,7 @@ function onboardingView() {
     </div>
     <div class="onb-form">
       <label class="onb-field"><span>What should Forge call you?</span><input class="field" id="onb-name" placeholder="Optional" autocomplete="given-name" maxlength="30"></label>
-      <div class="onb-field"><span>Split</span><div class="seg big" id="onb-program">
+      <div class="onb-field"><span>Split</span><div class="seg big stack" id="onb-program">
         ${PROGRAM_LIST.map((p) => `<button type="button" class="${obProgram === p.id ? 'on' : ''}" data-action="onbProgram" data-p="${p.id}">${esc(p.name)}</button>`).join('')}
       </div><small class="onb-hint">You can switch any time from the Plan tab.</small></div>
       <div class="onb-field"><span>Units</span><div class="seg big" id="onb-unit">
